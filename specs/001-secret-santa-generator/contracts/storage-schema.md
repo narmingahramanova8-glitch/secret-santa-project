@@ -8,6 +8,25 @@ Covers FR-030, FR-031, FR-034 and Principle VI. Research: R5. Field rules: [data
 writes and immediately removes `secret-santa:probe`). The stand-alone reveal page (`#/r/...`)
 never touches either.
 
+The key name keeps its `v1` suffix in every schema version: it is a namespace, and the document
+version lives in `schemaVersion` (research R12).
+
+## Document (schemaVersion 2, current)
+
+Same as version 1 below, plus `draw.sent`:
+
+```ts
+type StoredStateV2 = Omit<StoredStateV1, "schemaVersion" | "draw"> & {
+  schemaVersion: 2;
+  draw: null | (NonNullable<StoredStateV1["draw"]> & {
+    sent: string[];                      // participant ids, FR-023a
+  });
+};
+```
+
+`sent` must be an array of distinct ids of current participants, like `viewed`; anything else
+makes the document `corrupt`.
+
 ## Document (schemaVersion 1)
 
 ```ts
@@ -45,8 +64,14 @@ An absent key means "no event yet" → empty setup screen.
 ## Migration
 
 `migrations: Record<number, (doc) => doc>` steps from version n to n+1; load applies them in
-order up to the current version, then validates. Version 1 has no migrations; the registry
-exists so later versions don't break saved events.
+order up to the current version, then validates.
+
+| Step | Change |
+|------|--------|
+| 1 → 2 | If `draw` is not null, add `draw.sent = []`. Set `schemaVersion: 2`. Nothing else changes. |
+
+Saves always write the current version (2). A version-1 document is upgraded in memory on load
+and written back as version 2 on the next save.
 
 ## Save
 

@@ -71,6 +71,14 @@ section (T039).
 5. In Manage event, give Dana an email; Dana's "Email" opens the mail app with subject and a
    link-only body (no recipient name).
 6. Corrupt a link (delete characters) → "This link looks broken" page.
+7. Sent markers (FR-023a): after step 2, Casey shows "✉ sent". Open Blair's "Copy message" and
+   cancel → no marker; confirm → Blair shows "✉ sent". Dana's "Email" marks Dana. Close the
+   share dialog without using anything for Alex → no marker. Refresh → markers stay. Edit
+   Dana's wishlist and the budget → every marker stays.
+8. Long link (FR-026b): give every participant a 500-character wishlist (a link carries its
+   giver's recipient's wishlist) in a 3-byte script, e.g. `雪` × 500 (a Latin-only wishlist can't pass 2,000 characters: 500
+   ASCII characters give a link of about 830). On the LAN address, open the share options of
+   anyone with an email → "Email" stays enabled with the "This link is long…" warning.
 
 ### US5: Lifecycle
 
@@ -78,7 +86,8 @@ section (T039).
    add/remove and the exclusions switch are locked with an explanation.
 2. Edit the budget, Dana's wishlist and Blair's name → name edit shows the "links you already
    sent" note; the next reveal shows the changes without a redraw.
-3. Reset draw (confirm) → setup screen; participants editable; viewed ticks gone.
+3. Reset draw (confirm) → setup screen; participants editable. Draw again → viewed ticks and
+   sent markers are gone.
 4. Draw again, then "Start new event" (confirm) → empty setup.
 5. In DevTools set `secret-santa:v1` to `{bad json` and reload → recovery screen → "Copy saved
    data" copies the raw text → "Start fresh" asks for confirmation → empty setup.
@@ -86,12 +95,18 @@ section (T039).
    confirmed.
 7. Open the app in two tabs, reveal in tab A, add a wishlist edit in tab B → tab A reloads and
    closes its open reveal.
+8. Migration: with a drawn event, set `secret-santa:v1` to the same document with
+   `"schemaVersion": 1` and no `draw.sent`, then reload → the reveal screen loads with no sent
+   markers and nothing revealed; after any change the stored document has `"schemaVersion": 2`
+   and `"sent": [...]`.
 
 ### Automated checks
 
 `npm test` must cover every guarantee in [contracts/draw-api.md](./contracts/draw-api.md),
 round-trip/malformed/maximum-size cases for the share link, every load outcome in the storage
-schema, and the reducer's lock and cascade rules.
+schema (including the 1 → 2 migration with and without a draw, and invalid `sent` values), and
+the reducer's lock and cascade rules (including `markSent`: idempotent, ignored without a draw
+or for unknown ids, untouched by edits, cleared by reset and new event).
 
 ### Phone check (FR-017)
 

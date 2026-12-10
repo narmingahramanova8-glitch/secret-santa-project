@@ -67,7 +67,8 @@ Phase 0 decisions for [plan.md](./plan.md). Every Technical Context unknown is r
 
 ## R5. Persistence (FR-030, FR-034)
 
-- **Decision**: one localStorage key `secret-santa:v1` holding a versioned JSON document (see
+- **Decision**: one localStorage key `secret-santa:v1` holding a versioned JSON document (now
+  schema version 2, see R12; see
   [contracts/storage-schema.md](./contracts/storage-schema.md)). Load path: read → parse →
   validate shape → migrate by `schemaVersion` → state. Any failure yields a typed error that the
   UI shows as a recovery screen ("Your saved event couldn't be read. Start fresh?") instead of
@@ -142,3 +143,41 @@ Phase 0 decisions for [plan.md](./plan.md). Every Technical Context unknown is r
   over `file:`); the quickstart says to use `npm run preview` instead.
 - **Note**: secret links only work for other people once the app is hosted at a public address
   (any static host). Deployment is out of scope for this feature.
+
+## R12. Sent markers (FR-023a, clarify session 2026-12-10)
+
+- **Decision**: store sent markers as `draw.sent: Id[]`, next to `draw.viewed`. Keeping them
+  inside `draw` means "Reset draw" (`draw = null`) and "Start new event" clear them with no
+  extra code, and a fresh draw starts with `sent: []`. A new reducer action `markSent { id }`
+  is idempotent and is ignored when there is no draw or the id is unknown, like `markViewed`.
+  No other action touches `sent`: event and participant edits leave it alone (FR-023a forbids
+  selective clearing because it would hint at who drew whom).
+- **When a participant is marked**: the share dialog calls `onShared(id)` when "Copy link" is
+  pressed (before the clipboard attempt, so the manual-copy fallback counts too), when the
+  "Email" link is activated, and when "Copy message" is confirmed. Cancelling the "Copy message"
+  confirmation and closing the dialog mark nothing. On a local-only origin "Copy link" and
+  "Email" are disabled, so only a confirmed "Copy message" can mark.
+- **Storage**: schema version 1 → 2. `draw.sent` is required in version 2; migration step 1
+  adds `sent: []` to an existing draw and sets `schemaVersion: 2`. The localStorage key stays
+  `secret-santa:v1`: it is a namespace, and renaming it would orphan every saved event (the
+  version lives in `schemaVersion`). An older app build that opens a version-2 document shows
+  the existing "newer version" recovery screen and deletes nothing.
+- **Display**: a "✉ sent" badge after the "✓ viewed" badge on the name button, same badge
+  style (already AA-checked), text inside the button so screen readers announce it.
+- **Share payload**: unchanged. Links and messages do not carry markers, so
+  [contracts/share-link.md](./contracts/share-link.md) needs no change.
+- **Test impact**: the existing migration-order test in `tests/unit/storage.test.ts` overwrites
+  and then deletes `migrations[1]` and `migrations[2]`; it must save and restore the real step 1
+  instead of deleting it.
+- **Alternatives considered**: a top-level `sent` list outside `draw` (needs extra clearing on
+  reset and new event); an optional `sent` field in version 1 with a default (silently reshapes
+  stored data, which the storage contract forbids); a timestamp per send (no requirement needs
+  it, and it would grow the document for no visible benefit).
+
+## R13. Spec-only alignments from clarify session 2026-12-10
+
+- Reveal-card sharing: the spec now matches the code: share options exist only on the name
+  list. No change.
+- Long links: the spec now records the existing "Email" warning for links over 2,000
+  characters (`LONG_LINK_CHARS`, `isLongLink`, `copy.emailLongLink`). No change; the
+  2,000/2,001-character boundary is already covered in `tests/unit/message.test.ts`.

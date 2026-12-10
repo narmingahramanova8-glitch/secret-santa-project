@@ -1,6 +1,6 @@
 # Implementation Plan: Secret Santa Generator
 
-**Branch**: `001-secret-santa-generator` | **Date**: 2026-12-08 | **Spec**: [spec.md](./spec.md)
+**Branch**: `001-secret-santa-generator` | **Date**: 2026-12-08, amended 2026-12-10 | **Spec**: [spec.md](./spec.md)
 
 **Input**: Feature specification from `/specs/001-secret-santa-generator/spec.md`
 
@@ -15,6 +15,11 @@ fragment, plus copyable messages and `mailto:` emails. State persists in one ver
 localStorage key with validation, migration and safe recovery. Built with React + TypeScript +
 Vite + Tailwind v4; pure logic modules are unit-tested with Vitest.
 
+**Amendment 2026-12-10** (clarify session): the name list gains a "sent" marker for people the
+organizer has shared with (FR-023a). It is stored as `draw.sent` and needs storage schema
+version 2 with a 1 → 2 migration (research R12). The other two clarifications only align the
+spec with existing behaviour (R13).
+
 ## Technical Context
 
 **Language/Version**: TypeScript 5.x (strict), targeting ES2022 browsers
@@ -22,7 +27,7 @@ Vite + Tailwind v4; pure logic modules are unit-tested with Vitest.
 **Primary Dependencies**: React 19, Vite (current stable), Tailwind CSS v4 with
 `@tailwindcss/vite`, one Fontsource display font. Dev: Vitest, `@vitejs/plugin-react`.
 
-**Storage**: Browser localStorage, single key `secret-santa:v1` (see
+**Storage**: Browser localStorage, single key `secret-santa:v1` holding schema version 2 (see
 [contracts/storage-schema.md](./contracts/storage-schema.md))
 
 **Testing**: Vitest unit tests for `src/domain`, `src/storage`, `src/share`; manual walkthrough
@@ -61,6 +66,12 @@ Post-design re-check (after data model and contracts): still all ✅. Contracts 
 dependencies, and the `mailto:` question was settled by the constitution PATCH to 1.0.1.
 Post-analysis re-check (cross-artifact report, 22 findings): every finding was fixed in the
 spec, contracts, research, data model or tasks; still all ✅.
+Amendment re-check (2026-12-10, sent markers): I: the marker shows only that something was
+shared, never what, and edits never clear it selectively, so it cannot hint at a pairing. III:
+markers stay in localStorage and are never put into links or messages. IV: migration, schema
+guard and `markSent` get unit tests. VI: data is migrated through the versioned registry, and
+older builds see the "newer version" recovery screen. VII: no new dependency; the feature is in
+the amended spec. Still all ✅.
 
 ## Project Structure
 
@@ -69,7 +80,7 @@ spec, contracts, research, data model or tasks; still all ✅.
 ```text
 specs/001-secret-santa-generator/
 ├── plan.md              # This file
-├── research.md          # Phase 0 decisions R1–R11
+├── research.md          # Phase 0 decisions R1–R13
 ├── data-model.md        # Entities, rules, state transitions
 ├── quickstart.md        # Run commands + validation walkthrough
 ├── contracts/
@@ -100,18 +111,18 @@ src/
 │   ├── ids.ts            # UUID v4 from getRandomValues (no secure-context requirement)
 │   └── draw.ts           # isFeasible (matching + Hall set), draw
 ├── storage/
-│   ├── schema.ts         # StoredStateV1 type guards
-│   └── storage.ts        # load (outcomes), save, migrate, probe, storage-event subscribe
+│   ├── schema.ts         # StoredStateV2 type guards (SCHEMA_VERSION 2)
+│   └── storage.ts        # load (outcomes), save, migrate (1 → 2 adds draw.sent), probe, storage-event subscribe
 ├── share/
 │   ├── shareLink.ts      # encode/decode SharePayloadV1 (base64url)
 │   ├── message.ts        # result message + mailto builder
 │   └── locality.ts       # isLocalOnly
 ├── state/
-│   ├── reducer.ts        # pure reducer: actions, lock rules, rule cascade (unit-tested)
+│   ├── reducer.ts        # pure reducer: actions (incl. markViewed, markSent), lock rules, rule cascade (unit-tested)
 │   └── useEventStore.ts  # React hook: reducer + persistence + cross-tab reload
 └── ui/
     ├── SetupScreen.tsx   # event form, participant form/list, exclusions, draw button
-    ├── RevealScreen.tsx  # name list, viewed ticks, share options
+    ├── RevealScreen.tsx  # name list, viewed and sent badges, share options (marks sent)
     ├── ManageEventPanel.tsx # post-draw: edit details/participants, read-only lists, reset, new event
     ├── SharedRevealPage.tsx
     ├── RecoveryScreen.tsx

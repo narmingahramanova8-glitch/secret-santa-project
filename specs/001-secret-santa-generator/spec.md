@@ -42,6 +42,20 @@ reveal animations."
 (Specification-phase questions Q1–Q3 and clarify-phase questions Q4–Q6 were asked together;
 Q7–Q8 came from the cross-artifact analysis.)
 
+### Session 2026-12-10
+
+- Q: Can a participant share their own secret link or message from their reveal card? → A: No.
+  Share options exist only on the reveal screen's name list (FR-026); the reveal card has no
+  share controls.
+- Q: What happens when a secret link is too long for some mail apps? → A: "Email" stays enabled;
+  when the link is longer than 2,000 characters a warning under it suggests "Copy link" instead.
+- Q: Should the name list show who has been sent their share item? → A: Yes. Using "Copy link",
+  "Email" or a confirmed "Copy message" for a participant adds a "sent" marker next to their
+  name, separate from the "viewed" marker.
+- Q: Do edits after sharing clear "sent" markers? → A: No. Sent markers are cleared only by
+  "Reset draw" and "Start new event"; clearing them selectively on edits could reveal who drew
+  whom.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Set up an event and run the draw (Priority: P1)
@@ -137,8 +151,9 @@ the error appears and no draw is saved.
 
 ### User Story 4 - Remote sharing (Priority: P3)
 
-For people who are not in the room, the organizer (or a participant after their reveal) can copy
-something to send them: a secret link or a result message.
+For people who are not in the room, the organizer can copy something to send them from the
+reveal screen's name list: a secret link or a result message. The reveal card itself offers no
+share controls.
 
 **Why this priority**: Extends the app to remote groups; in-person flow works without it.
 
@@ -170,6 +185,9 @@ another device or browser profile, and confirm it shows only that participant's 
 6. **Given** a participant with an email, **When** the organizer presses "Email", **Then** the
    device's mail app opens with that address, a subject and a short message containing only the
    secret link (never the result), and the organizer sends it themselves.
+9. **Given** a completed draw, **When** the organizer uses "Copy link", "Email" or a confirmed
+   "Copy message" for Sam, **Then** Sam's name in the list shows a "sent" marker (alongside any
+   "viewed" marker), and it stays after a refresh.
 
 ---
 
@@ -189,8 +207,9 @@ again, then start a new event and confirm everything is cleared.
    screen, **Then** participants and exclusion rules are listed read-only (names only, never
    pairings), adding/removing people, changing rules and the exclusions switch are locked with an
    explanation, and "Reset draw" is offered.
-2. **Given** a completed draw, **When** the organizer confirms "Reset draw", **Then** pairings and
-   viewed markers are discarded and participants and rules become editable again.
+2. **Given** a completed draw, **When** the organizer confirms "Reset draw", **Then** pairings,
+   viewed markers and sent markers are discarded and participants and rules become editable
+   again.
 3. **Given** a completed draw, **When** the organizer edits event name, date, budget, or a
    participant's email, wishlist notes or name, **Then** the change is saved and shown in later
    reveals without a redraw; editing a name shows the note "Links you already sent still show
@@ -225,6 +244,8 @@ again, then start a new event and confirm everything is cleared.
 - Opening a secret link after the organizer edited a wishlist, reset or redrew: the page still
   shows what was encoded when the link was shared, together with that share date and a hint to
   ask for a new link.
+- A secret link longer than 2,000 characters (for example a long wishlist): "Email" still works
+  but warns that some mail apps may cut the link and suggests "Copy link" (FR-026b).
 - A secret link pasted into a tab where the app is already open: the stand-alone reveal page is
   shown without needing a manual reload.
 - Saved data from a newer app version or unreadable data: nothing is deleted without the user
@@ -295,6 +316,13 @@ again, then start a new event and confirm everything is cleared.
 - **FR-022**: An open reveal MUST NOT survive a page refresh or app reopen.
 - **FR-023**: The system MUST record which participants have viewed their assignment and mark
   them in the list without revealing anything else.
+- **FR-023a**: The system MUST record which participants have been sent a share item and show a
+  "sent" marker next to their name, separate from the "viewed" marker. A participant is marked
+  when the organizer uses "Copy link" (including the manual-copy fallback), "Email", or
+  confirms "Copy message" for them; cancelling "Copy message" marks nothing. The marker shows
+  only that something was shared, never what, and does not prove the person received it.
+  Editing event details or participants after sharing MUST NOT clear or change sent markers
+  (selective clearing would reveal who drew whom); only "Reset draw" and "Start new event" do.
 - **FR-024**: A participant MAY reveal their assignment again any number of times; each reveal
   requires the same confirmation.
 - **FR-025**: The system MUST NOT offer any view, export or share item that shows more than one
@@ -312,7 +340,9 @@ again, then start a new event and confirm everything is cleared.
   display the organizer's stored event on that device.
 - **FR-026b**: For participants with an email, an "Email" action MUST open the device's mail app
   with recipient, subject and a short message containing only the secret link prefilled; the
-  message MUST NOT contain the result. The system MUST NOT send email itself.
+  message MUST NOT contain the result. The system MUST NOT send email itself. When the secret
+  link is longer than 2,000 characters, "Email" MUST stay enabled and show the warning "This
+  link is long and some mail apps may cut it. If it doesn't work, use Copy link instead."
 - **FR-026c**: When the app is served from an address other devices cannot reach (the local
   machine), "Copy link" and "Email" MUST be disabled with the explanation "Secret links only
   work when the app is online at a public address", and "Copy message" MUST leave the link out.
@@ -328,12 +358,12 @@ again, then start a new event and confirm everything is cleared.
 
 **Persistence & lifecycle**
 
-- **FR-030**: Event, participants, rules, draw and viewed markers MUST persist on the device and
-  be restored on refresh or reopen.
+- **FR-030**: Event, participants, rules, draw, viewed markers and sent markers MUST persist on
+  the device and be restored on refresh or reopen.
 - **FR-031**: After a draw, adding or removing participants, changing rules and the exclusions
   switch MUST be locked. A "Manage event" area on the reveal screen lists participants and rules
-  read-only (never pairings) and offers a confirmed "Reset draw", which discards pairings and
-  viewed markers.
+  read-only (never pairings) and offers a confirmed "Reset draw", which discards pairings,
+  viewed markers and sent markers.
 - **FR-032**: Event details, and each participant's email, wishlist notes and name, MUST remain
   editable after a draw without a redraw; a name edit shows the note "Links you already sent
   still show the old name".
@@ -360,7 +390,8 @@ again, then start a new event and confirm everything is cleared.
 - **Exclusion Rule**: an unordered pair of two different participants who must not draw each
   other.
 - **Draw**: the result. A mapping from each giver to one recipient, the time it was made, and
-  which participants have viewed their assignment (viewed markers). The saved data as a whole
+  which participants have viewed their assignment (viewed markers) and which have been sent a
+  share item (sent markers). The saved data as a whole
   carries a version so it can be migrated.
 - **Share Item**: a self-contained secret link or result message for one participant: their
   name, their recipient's name and wishlist, event name, date and budget, and the share date.
