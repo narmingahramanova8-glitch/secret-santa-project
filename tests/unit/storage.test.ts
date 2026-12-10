@@ -44,7 +44,7 @@ const base = (): AppState => ({
     { id: "d", name: "Dana", email: "", wishlist: "" },
   ],
   exclusions: [{ id: "r1", a: "a", b: "b" }],
-  draw: { assignments: { a: "c", b: "d", c: "a", d: "b" }, createdAt: "2026-12-08T10:05:00Z", viewed: ["a"] },
+  draw: { assignments: { a: "c", b: "d", c: "a", d: "b" }, createdAt: "2026-12-08T10:05:00Z", viewed: ["a"], sent: ["b"] },
 });
 
 const withRaw = (raw: string) => {
@@ -52,7 +52,7 @@ const withRaw = (raw: string) => {
   s.setItem(STORAGE_KEY, raw);
   return s;
 };
-const doc = (state: AppState, extra: Record<string, unknown> = {}) => JSON.stringify({ schemaVersion: 1, ...state, ...extra });
+const doc = (state: AppState, extra: Record<string, unknown> = {}) => JSON.stringify({ schemaVersion: 2, ...state, ...extra });
 
 describe("load outcomes", () => {
   it("empty when nothing is saved", () => {
@@ -111,6 +111,50 @@ describe("load outcomes", () => {
   });
 });
 
+describe("schema version 2: sent markers", () => {
+  const v1 = (state: AppState) => {
+    const { draw, ...rest } = state;
+    const oldDraw = draw && { assignments: draw.assignments, createdAt: draw.createdAt, viewed: draw.viewed };
+    return { schemaVersion: 1, ...rest, draw: oldDraw };
+  };
+  it("migrates a version-1 document with a draw: sent starts empty", () => {
+    const expected = base();
+    expected.draw!.sent = [];
+    expect(load(withRaw(JSON.stringify(v1(base()))))).toEqual({ kind: "ok", state: expected });
+  });
+  it("migrates a version-1 document without a draw", () => {
+    const s = base();
+    s.draw = null;
+    expect(load(withRaw(JSON.stringify(v1(s))))).toEqual({ kind: "ok", state: s });
+  });
+  it("step 1 only adds draw.sent and bumps the version", () => {
+    const before = v1(base());
+    const after = migrations[1]!(structuredClone(before) as Record<string, unknown>);
+    expect(after).toEqual({ ...before, schemaVersion: 2, draw: { ...before.draw, sent: [] } });
+    const noDraw = { ...v1(base()), draw: null };
+    expect(migrations[1]!(structuredClone(noDraw) as Record<string, unknown>)).toEqual({ ...noDraw, schemaVersion: 2 });
+  });
+  it("saves as version 2 under the same key", () => {
+    const s = new MemoryStorage();
+    save(s, base());
+    expect(JSON.parse(s.getItem(STORAGE_KEY)!)).toMatchObject({ schemaVersion: 2, draw: { sent: ["b"] } });
+    expect(STORAGE_KEY).toBe("secret-santa:v1");
+  });
+  it("corrupt when draw.sent is missing or invalid", () => {
+    const bad: unknown[] = [undefined, "b", [1], ["zzz"], ["b", "b"]];
+    for (const sent of bad) {
+      const s = base() as unknown as { draw: Record<string, unknown> };
+      if (sent === undefined) delete s.draw.sent;
+      else s.draw.sent = sent;
+      expect(load(withRaw(doc(s as unknown as AppState))).kind, JSON.stringify(sent)).toBe("corrupt");
+    }
+  });
+  it("future for a version above 2", () => {
+    const raw = doc(base(), { schemaVersion: 3 });
+    expect(load(withRaw(raw))).toEqual({ kind: "future", raw });
+  });
+});
+
 describe("save and probe", () => {
   it("reports a failed write instead of throwing", () => {
     expect(save(new BrokenStorage(), base())).toBe(false);
@@ -127,14 +171,18 @@ describe("save and probe", () => {
 describe("migrations", () => {
   it("applies steps in order up to the target version", () => {
     const order: number[] = [];
+    const saved = { 1: migrations[1], 2: migrations[2] };
     migrations[1] = (d) => (order.push(1), { ...d, schemaVersion: 2, one: true });
     migrations[2] = (d) => (order.push(2), { ...d, schemaVersion: 3, two: true });
     try {
       expect(migrate({ schemaVersion: 1 }, 3)).toEqual({ schemaVersion: 3, one: true, two: true });
       expect(order).toEqual([1, 2]);
     } finally {
-      delete migrations[1];
-      delete migrations[2];
+      // Restore the real steps instead of deleting them (T040).
+      for (const v of [1, 2] as const) {
+        if (saved[v]) migrations[v] = saved[v];
+        else delete migrations[v];
+      }
     }
   });
 });

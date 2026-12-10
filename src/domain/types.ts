@@ -27,6 +27,8 @@ export interface Draw {
   assignments: Record<Id, Id>;
   createdAt: string;
   viewed: Id[];
+  /** Participant ids the organizer has shared with (FR-023a). */
+  sent: Id[];
 }
 
 export interface AppState {

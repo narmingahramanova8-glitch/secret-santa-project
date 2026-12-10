@@ -47,6 +47,7 @@ draw exists (FR-031).
 | `assignments` | `Record<giverId, recipientId>` | Bijection over all participant ids, no fixed points, no pairs from rules that are active (`exclusionsEnabled` true) (FR-011 – FR-013) |
 | `createdAt` | string | ISO timestamp |
 | `viewed` | `string[]` | Participant ids who have revealed at least once (FR-023) |
+| `sent` | `string[]` | Participant ids the organizer has shared with via "Copy link", "Email" or a confirmed "Copy message" (FR-023a). No duplicates; only current participant ids. Never changed by edits; cleared only with the whole draw (reset, new event). Added in schema version 2 |
 
 ## ShareItem (derived, never stored)
 
@@ -69,6 +70,7 @@ Encoded format: [contracts/share-link.md](./contracts/share-link.md).
    ┌─────────┐  run draw (feasible)  ┌─┴──────┐
    │  SETUP  │ ────────────────────▶ │ DRAWN  │ ── edit details / email / wishlist / name (stays DRAWN)
    └─────────┘ ◀──────────────────── └────────┘ ── reveal → viewed += id (stays DRAWN)
+                                                ── share → sent += id (stays DRAWN)
         ▲        reset draw (confirm)      │
         │                                  │
         └──── start new event (confirm) ◀──┘  (from any state: clears everything → empty SETUP)
@@ -78,6 +80,7 @@ Encoded format: [contracts/share-link.md](./contracts/share-link.md).
 
 - **SETUP**: `draw` is null. Participants and rules editable. Draw enabled when count ≥ 3.
 - **DRAWN**: `draw` is present. Participant membership, rules and the exclusions switch locked
-  (FR-031). Event details and participant email, wishlist and name editable (FR-032).
+  (FR-031). Event details and participant email, wishlist and name editable (FR-032). A new
+  draw starts with `viewed: []` and `sent: []`; leaving DRAWN discards both.
 - **Reveal UI state** (which participant's card is open, confirmation pending) is in memory only
   and is never persisted (FR-022).

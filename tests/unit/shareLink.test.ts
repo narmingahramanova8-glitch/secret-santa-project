@@ -95,7 +95,7 @@ describe("links and payloads", () => {
         { id: "c", name: "Casey", email: "", wishlist: "C-list" },
       ],
       exclusions: [],
-      draw: { assignments: { a: "b", b: "c", c: "a" }, createdAt: "x", viewed: [] },
+      draw: { assignments: { a: "b", b: "c", c: "a" }, createdAt: "x", viewed: [], sent: [] },
     };
     const p = makeSharePayload(state, "a", "2026-12-08")!;
     expect(p).toEqual({ v: 1, e: "Party", d: null, b: "", g: "Alex", r: "Blair", w: "B-list", t: "2026-12-08" });

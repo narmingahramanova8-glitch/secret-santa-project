@@ -149,11 +149,59 @@ own.
 
 ---
 
+## Phase 9: Amendment 2026-12-10 - Sent markers (User Story 4, FR-023a)
+
+**Goal**: The reveal screen's name list shows "✉ sent" for every participant the organizer has
+shared with, kept across refreshes, untouched by edits, cleared with the draw (spec
+Clarifications 2026-12-10; research R12; contracts/storage-schema.md version 2)
+
+**Independent Test**: quickstart.md › US4 steps 7–8 and US5 steps 3 and 8; `npm test` green
+
+**Out of scope**: the other two clarifications of 2026-12-10 (no sharing from the reveal card,
+long-link Email warning) already match the code (research R13); no tasks.
+
+### Tests for the amendment (write first, must fail)
+
+- [x] T040 [P] [US4] Fix the migration-order test in tests/unit/storage.test.ts so it saves the real `migrations[1]` and `migrations[2]` before overwriting them and restores them in `finally` (it currently deletes them, which would remove the real 1 → 2 step)
+- [x] T041 [US4] Extend tests/unit/storage.test.ts for schema version 2: the shared fixture's draw gains `sent: ["b"]`; the `doc()` helper writes `schemaVersion: 2`; a version-1 document with a draw and no `sent` loads as `ok` with `draw.sent` `[]`; a version-1 document with `draw: null` loads as `ok`; `migrations[1]` output has `schemaVersion: 2` and changes nothing else; `save()` writes `schemaVersion: 2`; version-2 documents are `corrupt` when `draw.sent` is missing, not an array, holds a non-string, holds an id that is not a current participant (`"zzz"`) or holds a duplicate id; `schemaVersion: 3` is `future` (contracts/storage-schema.md)
+- [x] T042 [P] [US4] Extend tests/unit/reducer.test.ts: `applyDraw` starts with `sent: []`; `markSent` adds the id once (second call returns the same state object); `markSent` is ignored with no draw and for an unknown id; `editParticipant` (name, email, wishlist) and `setEventDetails` after the draw leave `sent` unchanged ("Editing event details or participants after sharing MUST NOT clear or change sent markers"); `resetDraw` and `startNewEvent` remove it with the draw (FR-023a, FR-031, FR-033)
+- [x] T043 [P] [US4] Add `sent: []` to the hand-built draw in tests/unit/shareLink.test.ts so it matches the new `Draw` type (share payload itself unchanged)
+
+### Implementation for the amendment
+
+- [x] T044 [US4] Add `sent: Id[]` to the `Draw` interface in src/domain/types.ts with a doc comment: "Participant ids the organizer has shared with (FR-023a)" (data-model.md › Draw)
+- [x] T045 [US4] In src/storage/schema.ts set `SCHEMA_VERSION = 2`, rename `StoredStateV1`/`isStoredStateV1` to `StoredStateV2`/`isStoredStateV2` (`schemaVersion: 2`), and validate `draw.sent` like `draw.viewed`: an array of strings, every id a current participant, no duplicates (contracts/storage-schema.md › Document (schemaVersion 2))
+- [x] T046 [US4] In src/storage/storage.ts register `migrations[1]`: when `draw` is not null add `sent: []`, set `schemaVersion: 2`, change nothing else; make `load()` use `isStoredStateV2` and `save()` write `schemaVersion: SCHEMA_VERSION`; keep `STORAGE_KEY` as `"secret-santa:v1"` and update the "Version 1 has none" comment; T040–T041 pass (research R12)
+- [x] T047 [US4] In src/state/reducer.ts add action `{ type: "markSent"; id: Id }` (ignored without a draw or for an unknown participant, idempotent), and make `applyDraw` create `sent: []`; no other action may touch `sent`; T042 passes (FR-023a)
+- [x] T048 [P] [US4] Add `sent: "sent"` next to `viewed` in src/copy.ts
+- [x] T049 [US4] In src/ui/RevealScreen.tsx pass an `onShared(id)` callback into `ShareDialog` that dispatches `markSent`; call it when "Copy link" is pressed (before `copyToClipboard`, so the manual-copy fallback counts), when the "Email" anchor is clicked, and in the "Copy message" confirm handler; never on cancel or close; disabled local-only buttons never call it (FR-023a, research R12)
+- [x] T050 [US4] In src/ui/RevealScreen.tsx render a "✉ {copy.sent}" badge after the "✓ {copy.viewed}" badge on the name button when `draw.sent` includes the participant, same badge classes, inside the button so screen readers read it; wrap both badges so long names and two badges fit at 360 px (FR-023a, FR-037)
+
+### Validation
+
+- [x] T051 [US4] Run `npm test` (all green, incl. T040–T043) and `npm run build` (no warnings), then walk through quickstart.md › US4 steps 7–8 and US5 steps 3 and 8 in the browser, recording pass/fail per step and one screenshot of a list showing both "✓ viewed" and "✉ sent"
+
+**Checkpoint**: Sent markers appear, survive refresh and edits, vanish on reset; a saved
+version-1 event still opens
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
 
 - **Setup (Phase 1)** → **Foundational (Phase 2)** → user stories → **Polish (Phase 8)**
+- **Amendment (Phase 9)** builds on the finished app (Phases 1–7); it does not wait for T035
+  or T039.
+
+### Amendment (Phase 9) order
+
+- T040 → T041 (same file, storage.test.ts); T042 and T043 in parallel with them.
+- T044 first among implementation tasks (type change breaks compilation until T045–T047 land).
+- T045 → T046 (storage), T047 (reducer), T048 (copy) after T044; T047 and T048 can run in
+  parallel with T045–T046.
+- T049 → T050 (same file, RevealScreen.tsx) after T047 and T048.
+- T051 last.
 
 ### User Story Dependencies
 
@@ -209,6 +257,7 @@ Task: "Implement src/share/message.ts and src/share/locality.ts"       (T029)
 ## Notes
 
 - 39 tasks: Setup 4, Foundational 11, US1 6, US2 3, US3 1, US4 6, US5 3, Polish 5.
+- Phase 9 (added 2026-12-10 after `/speckit-clarify`): 12 tasks, T040–T051, all US4.
 - Revised 2026-12-08 after the cross-artifact analysis (22 findings, all addressed).
 - Implementation notes: Toast, CopyFallbackDialog and StorageBanner live together in
   src/ui/components/Feedback.tsx; the event form is shared via src/ui/EventDetailsForm.tsx;

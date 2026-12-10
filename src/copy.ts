@@ -64,6 +64,7 @@ export const copy = {
   revealHeading: "Find your name",
   revealIntro: "Pass the device around. Tap your own name, check no one's peeking, and reveal your match.",
   viewed: "viewed",
+  sent: "sent",
   confirmIdentityTitle: (name: string) => `Are you sure you are ${name}?`,
   confirmIdentityBody: "Make sure nobody else can see the screen.",
   confirmIdentityYes: (name: string) => `Yes, I'm ${name}`,
