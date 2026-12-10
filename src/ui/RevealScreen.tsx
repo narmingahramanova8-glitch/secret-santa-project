@@ -83,6 +83,7 @@ export function RevealScreen({ state, dispatch, justDrew }: Props) {
         <ul className="mt-5 grid gap-3 sm:grid-cols-2">
           {participants.map((p) => {
             const seen = draw.viewed.includes(p.id);
+            const sent = draw.sent.includes(p.id);
             return (
               <li key={p.id} className="flex items-stretch gap-2">
                 <button
@@ -90,10 +91,15 @@ export function RevealScreen({ state, dispatch, justDrew }: Props) {
                   className="flex min-h-14 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border-2 border-evergreen bg-white px-4 py-2 text-left font-semibold text-evergreen transition-colors hover:bg-evergreen hover:text-cream"
                   onClick={() => setConfirming(p)}
                 >
-                  <span className="break-words">{p.name}</span>
-                  {seen && (
-                    <span className="shrink-0 rounded-full bg-cream-dark px-2 py-0.5 text-xs text-ink">
-                      ✓ {copy.viewed}
+                  <span className="min-w-0 break-words">{p.name}</span>
+                  {(seen || sent) && (
+                    <span className="flex shrink-0 flex-wrap justify-end gap-1">
+                      {seen && (
+                        <span className="rounded-full bg-cream-dark px-2 py-0.5 text-xs text-ink">✓ {copy.viewed}</span>
+                      )}
+                      {sent && (
+                        <span className="rounded-full bg-cream-dark px-2 py-0.5 text-xs text-ink">✉ {copy.sent}</span>
+                      )}
                     </span>
                   )}
                 </button>
@@ -131,13 +137,31 @@ export function RevealScreen({ state, dispatch, justDrew }: Props) {
           setConfirming(null);
         }}
       />
-      <ShareDialog state={state} participant={sharing} onClose={() => setSharing(null)} />
+      <ShareDialog
+        state={state}
+        participant={sharing}
+        onShared={(id) => dispatch({ type: "markSent", id })}
+        onClose={() => setSharing(null)}
+      />
     </div>
   );
 }
 
-/** Link-first sharing (FR-026 – FR-026c). Nothing here displays the result. */
-function ShareDialog({ state, participant, onClose }: { state: AppState; participant: Participant | null; onClose: () => void }) {
+/**
+ * Link-first sharing (FR-026 – FR-026c). Nothing here displays the result.
+ * Copy link, Email and a confirmed Copy message mark the person as sent (FR-023a).
+ */
+function ShareDialog({
+  state,
+  participant,
+  onShared,
+  onClose,
+}: {
+  state: AppState;
+  participant: Participant | null;
+  onShared: (id: string) => void;
+  onClose: () => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const [confirmMessage, setConfirmMessage] = useState(false);
   const { copy: copyToClipboard, ui } = useCopy();
@@ -177,7 +201,16 @@ function ShareDialog({ state, participant, onClose }: { state: AppState; partici
             )}
             <div className="mt-4 grid gap-3">
               <ShareRow label={copy.copyLink} help={copy.copyLinkHelp}>
-                <button type="button" className="btn-primary btn-small" disabled={local} onClick={() => copyToClipboard(link)}>
+                <button
+                  type="button"
+                  className="btn-primary btn-small"
+                  disabled={local}
+                  onClick={() => {
+                    // Mark before copying so the manual-copy fallback counts too.
+                    onShared(participant.id);
+                    void copyToClipboard(link);
+                  }}
+                >
                   🔗 {copy.copyLink}
                 </button>
               </ShareRow>
@@ -188,7 +221,11 @@ function ShareDialog({ state, participant, onClose }: { state: AppState; partici
                       ✉️ {copy.emailAction}
                     </button>
                   ) : (
-                    <a className="btn-primary btn-small" href={buildMailto(participant.email, payload, link)}>
+                    <a
+                      className="btn-primary btn-small"
+                      href={buildMailto(participant.email, payload, link)}
+                      onClick={() => onShared(participant.id)}
+                    >
                       ✉️ {copy.emailAction}
                     </a>
                   )}
@@ -216,7 +253,9 @@ function ShareDialog({ state, participant, onClose }: { state: AppState; partici
         onCancel={() => setConfirmMessage(false)}
         onConfirm={() => {
           setConfirmMessage(false);
-          if (payload) void copyToClipboard(buildMessage(payload, local ? null : link));
+          if (!participant || !payload) return;
+          onShared(participant.id);
+          void copyToClipboard(buildMessage(payload, local ? null : link));
         }}
       />
       {ui}

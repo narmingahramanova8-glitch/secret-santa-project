@@ -19,6 +19,7 @@ export type Action =
   | { type: "removeRule"; id: Id }
   | { type: "applyDraw"; assignments: Record<Id, Id>; createdAt: string }
   | { type: "markViewed"; id: Id }
+  | { type: "markSent"; id: Id }
   | { type: "resetDraw" }
   | { type: "startNewEvent"; createdAt: string }
   | { type: "replace"; state: AppState };
@@ -98,12 +99,18 @@ export function reducer(state: AppState, action: Action): AppState {
       if (drawn) return state;
       const ids = state.participants.map((p) => p.id);
       if (!isValidAssignment(ids, action.assignments, activeRules(state))) return state;
-      return { ...state, draw: { assignments: action.assignments, createdAt: action.createdAt, viewed: [] } };
+      return { ...state, draw: { assignments: action.assignments, createdAt: action.createdAt, viewed: [], sent: [] } };
     }
     case "markViewed": {
       if (!state.draw || state.draw.viewed.includes(action.id)) return state;
       if (!state.participants.some((p) => p.id === action.id)) return state;
       return { ...state, draw: { ...state.draw, viewed: [...state.draw.viewed, action.id] } };
+    }
+    case "markSent": {
+      // Only sharing marks; edits never touch sent markers (FR-023a).
+      if (!state.draw || state.draw.sent.includes(action.id)) return state;
+      if (!state.participants.some((p) => p.id === action.id)) return state;
+      return { ...state, draw: { ...state.draw, sent: [...state.draw.sent, action.id] } };
     }
     case "resetDraw":
       return drawn ? { ...state, draw: null } : state;

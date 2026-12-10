@@ -100,6 +100,46 @@ describe("viewed, reset and new event", () => {
     expect(reducer(s, { type: "removeParticipant", id: "a" }).participants).toHaveLength(3);
   });
   it("startNewEvent clears everything (FR-033)", () => {
+    expect(reducer(run([{ type: "markSent", id: "a" }], drawn()), { type: "startNewEvent", createdAt: "later" })).toEqual(
+      emptyState("later"),
+    );
     expect(reducer(drawn(), { type: "startNewEvent", createdAt: "later" })).toEqual(emptyState("later"));
+  });
+});
+
+describe("sent markers (FR-023a)", () => {
+  it("a new draw starts with no sent markers", () => {
+    expect(drawn().draw?.sent).toEqual([]);
+  });
+  it("markSent adds the id once", () => {
+    const once = reducer(drawn(), { type: "markSent", id: "a" });
+    expect(once.draw?.sent).toEqual(["a"]);
+    expect(reducer(once, { type: "markSent", id: "a" })).toBe(once);
+    expect(reducer(once, { type: "markSent", id: "c" }).draw?.sent).toEqual(["a", "c"]);
+  });
+  it("markSent is ignored without a draw or for an unknown id", () => {
+    const s0 = setup();
+    expect(reducer(s0, { type: "markSent", id: "a" })).toBe(s0);
+    const d = drawn();
+    expect(reducer(d, { type: "markSent", id: "zzz" })).toBe(d);
+  });
+  it("edits after the draw leave sent markers alone", () => {
+    const s = run(
+      [
+        { type: "markSent", id: "a" },
+        { type: "markViewed", id: "b" },
+        { type: "editParticipant", id: "c", input: { name: "Cassie", email: "c@x.io", wishlist: "Tea" } },
+        { type: "editParticipant", id: "a", input: { name: "Alexa", email: "", wishlist: "Books" } },
+        { type: "setEventDetails", name: "Big Party", budget: "$30", exchangeDate: "2026-12-24" },
+      ],
+      drawn(),
+    );
+    expect(s.draw?.sent).toEqual(["a"]);
+  });
+  it("resetDraw discards sent markers with the draw", () => {
+    const s = run([{ type: "markSent", id: "a" }, { type: "resetDraw" }], drawn());
+    expect(s.draw).toBeNull();
+    const again = reducer(s, { type: "applyDraw", assignments: { a: "c", b: "d", c: "a", d: "b" }, createdAt: T });
+    expect(again.draw?.sent).toEqual([]);
   });
 });

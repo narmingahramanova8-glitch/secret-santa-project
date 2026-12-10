@@ -1,10 +1,10 @@
 import { isValidAssignment } from "../domain/draw";
 import { LIMITS, type AppState } from "../domain/types";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
-export interface StoredStateV1 extends AppState {
-  schemaVersion: 1;
+export interface StoredStateV2 extends AppState {
+  schemaVersion: 2;
 }
 
 type Obj = Record<string, unknown>;
@@ -12,9 +12,13 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 const isStr = (v: unknown, max = Infinity): v is string => typeof v === "string" && v.length <= max;
 const isDate = (v: unknown) => v === null || (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v));
 
-/** Shape and integrity check for a version-1 document (contracts/storage-schema.md). */
-export function isStoredStateV1(doc: unknown): doc is StoredStateV1 {
-  if (!isObj(doc) || doc.schemaVersion !== 1) return false;
+/** A list of distinct ids of current participants (viewed and sent markers). */
+const isIdList = (v: unknown, ids: Set<string>) =>
+  Array.isArray(v) && v.every((x) => isStr(x) && ids.has(x)) && new Set(v).size === v.length;
+
+/** Shape and integrity check for a version-2 document (contracts/storage-schema.md). */
+export function isStoredStateV2(doc: unknown): doc is StoredStateV2 {
+  if (!isObj(doc) || doc.schemaVersion !== 2) return false;
 
   const ev = doc.event;
   if (
@@ -46,8 +50,9 @@ export function isStoredStateV1(doc: unknown): doc is StoredStateV1 {
 
   const d = doc.draw;
   if (d === null) return true;
-  if (!isObj(d) || !isObj(d.assignments) || !isStr(d.createdAt) || !Array.isArray(d.viewed)) return false;
-  if (!d.viewed.every((v) => isStr(v) && idSet.has(v))) return false;
+  if (!isObj(d) || !isObj(d.assignments) || !isStr(d.createdAt)) return false;
+  if (!Array.isArray(d.viewed) || !d.viewed.every((v) => isStr(v) && idSet.has(v))) return false;
+  if (!isIdList(d.sent, idSet)) return false;
   const assignments = d.assignments as Record<string, unknown>;
   if (!Object.values(assignments).every((v) => typeof v === "string")) return false;
   // Rules count only when they were active (the switch is locked after a draw).
