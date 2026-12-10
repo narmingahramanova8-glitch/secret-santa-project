@@ -1,0 +1,136 @@
+@import "tailwindcss";
+@import "@fontsource-variable/fraunces";
+
+/* Palette tokens. Text pairs checked for WCAG AA (see README "Design tokens"). */
+@theme {
+  --color-pine: #0a2a20;
+  --color-evergreen: #0f3d2e;
+  --color-evergreen-light: #1d5a44;
+  --color-berry: #b3261e;
+  --color-berry-dark: #8e1c16;
+  --color-cream: #fbf5e9;
+  --color-cream-dark: #efe3c8;
+  --color-gold: #d4a84b;
+  --color-gold-light: #e8c879;
+  --color-ink: #1d2621;
+  --color-ink-soft: #4a564f;
+
+  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-pine);
+    color-scheme: dark;
+  }
+  body {
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    color: var(--color-cream);
+    background:
+      radial-gradient(1200px 600px at 50% -10%, var(--color-evergreen-light) 0%, transparent 60%),
+      var(--color-pine);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-gold);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  dialog::backdrop {
+    background: rgb(10 42 32 / 0.75);
+    backdrop-filter: blur(3px);
+  }
+}
+
+@utility card {
+  @apply rounded-2xl bg-cream text-ink shadow-xl shadow-black/30;
+}
+@utility field-label {
+  @apply mb-1 block text-sm font-semibold text-ink;
+}
+@utility field {
+  @apply w-full rounded-lg border border-ink-soft/40 bg-white px-3 py-2 text-ink placeholder:text-ink-soft/70 focus:border-evergreen;
+}
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-berry text-cream hover:bg-berry-dark;
+}
+@utility btn-secondary {
+  @apply btn border border-evergreen text-evergreen hover:bg-evergreen hover:text-cream;
+}
+@utility btn-ghost-light {
+  @apply btn border border-cream/40 text-cream hover:bg-cream/10;
+}
+@utility btn-small {
+  @apply min-h-9 px-3 py-1 text-sm;
+}
+@utility error-text {
+  @apply text-sm font-medium text-berry;
+}
+
+/* Reveal: a gift card that flips over. Only transform and opacity animate. */
+.flip-scene {
+  perspective: 1200px;
+}
+.flip-card {
+  position: relative;
+  transform-style: preserve-3d;
+  animation: flip-in 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-front {
+  position: absolute;
+  inset: 0;
+}
+.flip-back {
+  transform: rotateY(180deg);
+}
+@keyframes flip-in {
+  0% {
+    transform: rotateY(0deg) scale(0.96);
+  }
+  60% {
+    transform: rotateY(190deg) scale(1.02);
+  }
+  100% {
+    transform: rotateY(180deg) scale(1);
+  }
+}
+
+.fade-in {
+  animation: fade-in 250ms ease-out both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-card {
+    animation: none;
+    transform: rotateY(180deg);
+  }
+  .flip-scene {
+    animation: fade-in 150ms linear both;
+  }
+  .fade-in {
+    animation-duration: 150ms;
+    transform: none;
+  }
+  * {
+    transition-duration: 0ms !important;
+  }
+}
