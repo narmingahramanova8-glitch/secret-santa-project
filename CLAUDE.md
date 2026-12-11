@@ -96,6 +96,29 @@ test-first.
   means bumping the version and adding a migration. Server documents have their own
   `schemaVersion`.
 
+## Design system (`src/styles.css`)
+
+- Colours and fonts are `@theme` tokens; components are `@utility` classes (`card`, `panel`,
+  `field`, `notice`, `btn-*`). Use them instead of one-off classes.
+- Radius scale: 8px list rows, 12px fields and notices, 16px cards and dialogs, full pills for
+  buttons, chips and tabs.
+- Corner smoothing: every surface except buttons and pills uses Figma's 80% corner smoothing.
+  `smooth-corners` takes the radius from `--corner` and uses CSS `corner-shape` where it exists
+  (radius × `--corner-fit`, `superellipse(--corner-k)`; the 1.51 / 1.70 defaults trace 80%).
+  `smooth-surface` adds the Safari/Firefox fallback: a 9-slice SVG drawn with `border-image`
+  (`--surface-art`, corner size `--corner-span`). Give a surface its fill with `--surface-fill`,
+  never `background-color`, or the fallback loses the cascade. Figma lowers the smoothing on short
+  boxes (the corner, (1 + s) × radius, must fit in half the short side): the one-line notice uses 50%.
+- The fallback images bake in colours and radii: after changing a surface colour, radius or
+  smoothing, update `SURFACES` in `scripts/squircle-corners.mjs`, run
+  `node scripts/squircle-corners.mjs`, and set `--corner-span` to the footprint it prints. A new
+  colour variant needs its own image and utility (see `card-gift`, `card-alert`).
+- Fields (`input`, `textarea`, `select`): 48px tall, 12px side padding, `appearance: none` (iOS
+  Safari otherwise overlaps the date field and centres nothing). Wrap a `select.field` in
+  `select-wrap`, which draws its arrow.
+- Focus: buttons show no outline; keyboard focus underlines the label instead (WCAG 2.4.7). Every
+  other focusable element keeps the 3px evergreen outline.
+
 ## Invariants to preserve
 
 - Never show more than one participant's assignment on screen, in `document.title`, or in any
