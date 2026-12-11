@@ -84,7 +84,7 @@ export function useCopy() {
 
 export function StorageBanner() {
   return (
-    <div role="status" className="notice rounded-none">
+    <div role="status" className="border border-edge bg-notice px-2.5 py-2 text-center text-[0.8125rem] font-semibold text-evergreen">
       {copy.storageUnavailable}
     </div>
   );

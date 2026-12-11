@@ -74,13 +74,12 @@ export function CreateEventScreen({ initial, onCreated }: { initial?: CreateDraf
   return (
     <div className="grid gap-3">
       <section aria-labelledby="event-heading" className="card p-[15px]">
-        <div className="mb-1 flex items-center justify-between gap-2">
+        <div className="mb-3 flex items-center justify-between gap-2">
           <h2 id="event-heading" className="section-title">
             {copy.createHeading}
           </h2>
           <img src={holly} alt="" width={39} height={26} className="art mx-0 shrink-0" />
         </div>
-        <p className="mb-3 text-[0.8125rem] text-ink-soft">{copy.createIntro}</p>
         <EventDetailsForm value={draft} onChange={set} showErrors={tried} />
       </section>
 

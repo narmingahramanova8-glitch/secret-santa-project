@@ -23,7 +23,7 @@ export function RevealCard({ giver, recipient, budget, exchangeDate, wishlist, h
   return (
     <section aria-labelledby="reveal-heading" className="flip-scene w-full">
       <div className="flip-card">
-        <div className="flip-face flip-front card flex flex-col items-center justify-center gap-3 bg-gift-paper text-berry" aria-hidden="true">
+        <div className="flip-face flip-front card card-gift flex flex-col items-center justify-center gap-3 text-berry" aria-hidden="true">
           <img src={bow} alt="" width={68} height={68} className="art" />
           <span className="font-display text-xl">{copy.giftWrapped}</span>
         </div>

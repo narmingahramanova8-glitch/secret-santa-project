@@ -70,7 +70,7 @@ export function HomeScreen() {
           <ul className="divide-y divide-edge border-t border-edge">
             {state.events.map((e) => (
               <li key={e.eventId} className="flex items-center gap-2 py-2">
-                <a href={`#/e/${e.eventId}`} className="min-w-0 flex-1 rounded-lg hover:bg-notice">
+                <a href={`#/e/${e.eventId}`} className="min-w-0 flex-1 smooth-corners [--corner:8px] hover:bg-notice">
                   <span className="block font-display text-lg font-semibold break-words text-evergreen">{e.name || copy.appName}</span>
                   <span className="block text-[0.8125rem] text-ink-soft">
                     {[roleOf(e), formatDate(e.exchangeDate)].filter(Boolean).join(" · ")}

@@ -52,7 +52,6 @@ export const copy = {
   myEvents: "My events",
   newEvent: "New event",
   createHeading: "Start a new exchange",
-  createIntro: "Add everyone's name. Then share one link with the group: each person picks their own name on their own phone.",
   createEvent: "Create event",
   createNeedMore: (n: number) => `Add at least 3 names to create the event (${n} so far).`,
   creating: "Creating…",

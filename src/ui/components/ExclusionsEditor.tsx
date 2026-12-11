@@ -38,14 +38,16 @@ export function ExclusionsEditor({ participants, rules, enabled, onChange, disab
       <label htmlFor={`${id}-${suffix}`} className="field-label">
         {label}
       </label>
-      <select id={`${id}-${suffix}`} className="field" value={value} onChange={(e) => (set(e.target.value), setError(undefined))}>
-        <option value="">{copy.chooseSomeone}</option>
-        {participants.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
+      <div className="select-wrap">
+        <select id={`${id}-${suffix}`} className="field" value={value} onChange={(e) => (set(e.target.value), setError(undefined))}>
+          <option value="">{copy.chooseSomeone}</option>
+          {participants.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </div>
     </div>
   );
 

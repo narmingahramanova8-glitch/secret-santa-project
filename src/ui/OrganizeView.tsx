@@ -154,7 +154,7 @@ export function OrganizeView({ eventId, token, onDetails, onLost, onGone }: Prop
           </>
         )}
         {blocked && (
-          <div role="alert" className="card w-full border-2 border-berry p-4 text-left">
+          <div role="alert" className="card card-alert w-full p-4 text-left">
             <p className="font-semibold text-berry">{copy.drawImpossible}</p>
             <p className="mt-1">{blocked.length === 1 ? copy.drawImpossibleOne(blocked[0]!) : copy.drawImpossibleWho(listNames(blocked))}</p>
             <p className="mt-1 text-ink-soft">{copy.drawImpossibleHint}</p>

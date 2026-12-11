@@ -44,20 +44,65 @@
     outline: 3px solid var(--color-evergreen);
     outline-offset: 3px;
   }
+  /* Buttons carry no outline stroke; keyboard focus shows as a thick underline on the label
+     instead, so focus stays visible (WCAG 2.4.7). */
+  button:focus-visible {
+    outline: none;
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
   dialog::backdrop {
     background: #29251eaa;
   }
 }
 
+/* Smoothed corners: Figma corner smoothing 80% on every surface except buttons and pills.
+   --corner is the radius. Where CSS corner-shape exists (Chrome, Edge), the radius times
+   --corner-fit with superellipse(--corner-k) traces Figma's curve to within 0.5% of the radius
+   (80%: x1.51, 1.70). Figma lowers the smoothing on short boxes, so fields and notices set their own. */
+@utility smooth-corners {
+  border-radius: var(--corner);
+  @supports (corner-shape: superellipse(2)) {
+    border-radius: calc(var(--corner) * var(--corner-fit, 1.51));
+    corner-shape: superellipse(var(--corner-k, 1.7));
+  }
+}
+/* Safari (including iPhone) and Firefox have no corner-shape: the surface's fill and edge are
+   drawn instead by a 9-slice image of Figma's own curve (--surface-art, made by
+   scripts/squircle-corners.mjs; --corner-span is its corner size in px). The CSS background
+   steps aside so it can't show past the curve; the CSS border stays for layout. Set the fill
+   with --surface-fill, never background-color, so this rule stays last. */
+@utility smooth-surface {
+  @apply smooth-corners;
+  background-color: var(--surface-fill);
+  @supports not (corner-shape: superellipse(2)) {
+    background-color: transparent;
+    border-image: var(--surface-art) var(--corner-span) fill / calc(var(--corner-span) * 1px) stretch;
+  }
+}
 @utility art {
   @apply mx-auto block h-auto max-w-full;
 }
 @utility card {
-  @apply rounded-2xl border border-edge bg-cream text-ink;
+  @apply smooth-surface border border-edge text-ink;
+  --surface-fill: var(--card-fill, var(--color-cream));
+  --corner: 16px;
+  --corner-span: 28.8;
+  --surface-art: var(--card-art, url("./assets/corners/card.svg"));
   box-shadow: 0 2px 0 #a8793016;
 }
+/* Card colour variants: each needs its own corner image too. */
+@utility card-gift {
+  --card-fill: var(--color-gift-paper);
+  --card-art: url("./assets/corners/card-gift.svg");
+}
+@utility card-alert {
+  @apply border-2 border-berry;
+  --card-art: url("./assets/corners/card-alert.svg");
+}
 @utility panel {
-  @apply card m-auto w-[calc(100%-26px)] max-w-[22rem] rounded-[17px] p-[18px] wrap-anywhere;
+  @apply card m-auto w-[calc(100%-26px)] max-w-[22rem] p-[18px] wrap-anywhere;
   box-shadow: 0 12px 30px #20190e50;
 }
 @utility section-title {
@@ -67,13 +112,63 @@
   @apply mb-[3px] block text-[0.8125rem] font-semibold text-ink;
 }
 @utility field {
-  @apply block min-h-11 w-full min-w-0 rounded-lg border border-field-edge bg-field px-2 py-[7px] text-sm text-ink placeholder:text-ink-soft;
+  /* 48px tall, 12px at the sides; one-line inputs centre their text in that height. */
+  @apply block h-12 w-full max-w-full min-w-0 smooth-surface border border-field-edge px-3 py-0 text-sm text-ink placeholder:text-ink-soft;
+  --surface-fill: var(--color-field);
+  /* 12px at 80%: the 21.6px corner fits in half the 48px height, so Figma keeps the full 80%. */
+  --corner: 12px;
+  --corner-span: 21.6;
+  --surface-art: url("./assets/corners/field.svg");
+  &:is(textarea) {
+    @apply h-auto min-h-12 py-3;
+  }
+  /* Without the native look, iOS Safari draws the corner image, the date control stops
+     overlapping its neighbour, and a select drops its own box (select-wrap draws its arrow). */
+  appearance: none;
+  -webkit-appearance: none;
+  &:is(select) {
+    /* Room for the 12px arrow 12px from the edge, plus a 4px gap; a name too long still ends in "…". */
+    padding-inline-end: 28px;
+    text-overflow: ellipsis;
+  }
+  /* iOS lays a date's value out at the top of the box: a line as tall as the inside (48px
+     minus the two border pixels) centres it like the other fields. */
+  &::-webkit-date-and-time-value {
+    margin: 0;
+    line-height: 46px;
+    text-align: start;
+  }
+}
+/* Wraps a select.field: its arrow, since the field's own look replaces the native one. */
+@utility select-wrap {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    width: 12px;
+    height: 8px;
+    translate: 0 -50%;
+    pointer-events: none;
+    background-color: var(--color-ink-soft);
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    -webkit-mask: var(--chevron) center / contain no-repeat;
+    mask: var(--chevron) center / contain no-repeat;
+  }
 }
 @utility overline {
   @apply text-xs font-bold tracking-[.13em] text-evergreen uppercase wrap-anywhere;
 }
 @utility notice {
-  @apply rounded-xl border border-edge bg-notice px-2.5 py-2 text-center text-[0.8125rem] font-semibold text-evergreen;
+  @apply smooth-surface border border-edge px-2.5 py-2 text-center text-[0.8125rem] font-semibold text-evergreen;
+  --surface-fill: var(--color-notice);
+  /* 12px at 80%: on a one-line notice (about 37px) Figma caps it at 50%. */
+  --corner: 12px;
+  --corner-fit: 1.09;
+  --corner-k: 1.15;
+  --corner-span: 18;
+  --surface-art: url("./assets/corners/notice.svg");
 }
 @utility btn {
   @apply relative inline-flex min-h-11 min-w-11 max-w-full cursor-pointer items-center justify-center gap-1 rounded-full border border-transparent px-3 py-1.5 text-center font-display text-[0.9375rem]/5 font-semibold text-evergreen wrap-anywhere disabled:cursor-default disabled:text-ink-soft;
