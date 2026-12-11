@@ -2,7 +2,7 @@
 // Bearer token. Configure with either variable pair, as the Vercel Marketplace may inject:
 //   KV_REST_API_URL / KV_REST_API_TOKEN, or UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN.
 // RATE_LIMIT_SALT is a random string used to hash caller IPs (research R11).
-import type { CasResult, Store } from "./store";
+import type { CasResult, Store } from "./store.js";
 
 /** Replace only if the stored text is unchanged; keep the TTL unless a new EXAT is given. */
 const CAS_SCRIPT = `local cur = redis.call('GET', KEYS[1])

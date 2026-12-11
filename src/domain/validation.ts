@@ -1,5 +1,5 @@
-import { copy } from "../copy";
-import { LIMITS, type Id } from "./types";
+import { copy } from "../copy.js";
+import { LIMITS, type Id } from "./types.js";
 
 /** Trim, collapse inner whitespace, Unicode NFC (FR-004). */
 export function normalizeName(raw: string): string {

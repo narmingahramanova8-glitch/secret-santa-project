@@ -1,5 +1,5 @@
 // In-memory store for `npm run dev`, `npm run preview` and tests (research R10). Data is lost on restart.
-import type { CasResult, Store } from "./store";
+import type { CasResult, Store } from "./store.js";
 
 export function createMemoryStore(now: () => number = Date.now): Store {
   const data = new Map<string, { value: string; expiresAt: number | null }>();

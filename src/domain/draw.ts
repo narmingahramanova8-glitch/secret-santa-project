@@ -1,5 +1,5 @@
-import { cryptoRng, shuffle, type Rng } from "./random";
-import { LIMITS, type Id } from "./types";
+import { cryptoRng, shuffle, type Rng } from "./random.js";
+import { LIMITS, type Id } from "./types.js";
 
 export interface DrawInput {
   participantIds: Id[];

@@ -1,6 +1,6 @@
 // The stored event (specs/004-online-draw/data-model.md). One JSON document per event.
-import type { EventDetailsDto, EventStatus, RuleDto, WishItem } from "../src/domain/api";
-import { LIMITS } from "../src/domain/types";
+import type { EventDetailsDto, EventStatus, RuleDto, WishItem } from "../src/domain/api.js";
+import { LIMITS } from "../src/domain/types.js";
 
 export interface ServerParticipant {
   id: string;

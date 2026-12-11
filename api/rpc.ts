@@ -1,7 +1,7 @@
 // Vercel Function for POST /api/rpc (plan.md, research R1). All logic lives in server/.
-import { cryptoRng } from "../src/domain/random";
-import { createHandler } from "../server/handler";
-import { upstashFromEnv } from "../server/store/upstashStore";
+import { cryptoRng } from "../src/domain/random.js";
+import { createHandler } from "../server/handler.js";
+import { upstashFromEnv } from "../server/store/upstashStore.js";
 
 const env = process.env;
 const store = upstashFromEnv(env);

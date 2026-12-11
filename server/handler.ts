@@ -1,14 +1,14 @@
 // POST /api/rpc (contracts/rpc-api.md): parse, rate-limit, authorize, run a pure operation, and save it
 // with compare-and-set. Never logs bodies, tokens, names or wishlists (research R15).
-import type { ErrorCode } from "../src/domain/api";
-import type { Rng } from "../src/domain/random";
-import { isSecret } from "../src/share/links";
-import { eventKey, expirySeconds, isEventDoc, type EventDoc, type ServerParticipant } from "./eventDoc";
-import * as ops from "./ops";
-import { callerIp, checkRateLimit } from "./rateLimit";
-import { hashToken, sameHash } from "./secrets";
-import type { Store } from "./store/store";
-import { matchView, meView, organizerView, publicView } from "./views";
+import type { ErrorCode } from "../src/domain/api.js";
+import type { Rng } from "../src/domain/random.js";
+import { isSecret } from "../src/share/links.js";
+import { eventKey, expirySeconds, isEventDoc, type EventDoc, type ServerParticipant } from "./eventDoc.js";
+import * as ops from "./ops.js";
+import { callerIp, checkRateLimit } from "./rateLimit.js";
+import { hashToken, sameHash } from "./secrets.js";
+import type { Store } from "./store/store.js";
+import { matchView, meView, organizerView, publicView } from "./views.js";
 
 export interface HandlerDeps {
   store: Store;

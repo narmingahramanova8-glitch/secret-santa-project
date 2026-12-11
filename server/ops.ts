@@ -1,12 +1,12 @@
 // Pure operations over one EventDoc (data-model.md). No I/O: the handler reads, calls these, and writes
 // the result with compare-and-set. Every rule the server enforces lives here.
-import type { EventDetailsDto, ErrorCode, WishItem } from "../src/domain/api";
-import { draw as drawNames } from "../src/domain/draw";
-import { newId } from "../src/domain/ids";
-import type { Rng } from "../src/domain/random";
-import { LIMITS } from "../src/domain/types";
-import { cleanWishItem, normalizeName, validateBudget, validateEventName, validateParticipantName, validateWishItems } from "../src/domain/validation";
-import { expiryFor, type EventDoc, type ServerParticipant } from "./eventDoc";
+import type { EventDetailsDto, ErrorCode, WishItem } from "../src/domain/api.js";
+import { draw as drawNames } from "../src/domain/draw.js";
+import { newId } from "../src/domain/ids.js";
+import type { Rng } from "../src/domain/random.js";
+import { LIMITS } from "../src/domain/types.js";
+import { cleanWishItem, normalizeName, validateBudget, validateEventName, validateParticipantName, validateWishItems } from "../src/domain/validation.js";
+import { expiryFor, type EventDoc, type ServerParticipant } from "./eventDoc.js";
 
 export interface Ctx {
   /** ISO time of this request. */

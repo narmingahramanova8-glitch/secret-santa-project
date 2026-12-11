@@ -2,10 +2,10 @@
 // Uses Redis when its variables are set, otherwise an in-memory store that empties on restart.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Connect } from "vite";
-import { cryptoRng } from "../src/domain/random";
-import { createHandler } from "./handler";
-import { createMemoryStore } from "./store/memoryStore";
-import { upstashFromEnv } from "./store/upstashStore";
+import { cryptoRng } from "../src/domain/random.js";
+import { createHandler } from "./handler.js";
+import { createMemoryStore } from "./store/memoryStore.js";
+import { upstashFromEnv } from "./store/upstashStore.js";
 
 export function rpcMiddleware(env: Record<string, string | undefined>): Connect.NextHandleFunction {
   const handler = createHandler({

@@ -1,6 +1,6 @@
 // Fixed-window limits per caller (research R11). IPs are hashed with a secret salt and never stored.
-import { hashToken } from "./secrets";
-import type { Store } from "./store/store";
+import { hashToken } from "./secrets.js";
+import type { Store } from "./store/store.js";
 
 export const LIMITS_BY_ACTION = {
   createEvent: { max: 10, windowSeconds: 3600 },

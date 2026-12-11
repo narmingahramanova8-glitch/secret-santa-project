@@ -107,6 +107,10 @@ test-first.
 - All user-facing strings go in `src/copy.ts` (English).
 - Don't use `crypto.randomUUID` or other secure-context-only APIs without a fallback: the app
   must work over plain `http://` on a LAN address (see `src/domain/ids.ts`, `newSecret`).
+- Every relative import reachable from `api/rpc.ts` (all of `server/`, and the `src/domain`,
+  `src/copy.ts`, `src/share/links.ts` files it uses) ends in `.js`: Vercel runs the function as
+  native Node ESM, and one extensionless import makes it fail to load. Guarded by
+  `tests/unit/server/esmImports.test.ts`.
 - Vite `base` is `"./"` so the build works from any sub-folder; keep asset paths relative.
 - Every destructive action (change people or rules after the draw, reset a claim, delete the
   event, forget it on a device) asks for confirmation; after the draw the server refuses such

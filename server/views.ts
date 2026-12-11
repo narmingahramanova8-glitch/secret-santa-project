@@ -1,7 +1,7 @@
 // The privacy boundary (constitution I, FR-032): each view shows only what its caller may see.
-import type { MatchView, MeView, OrganizerView, PublicView } from "../src/domain/api";
-import { LIMITS } from "../src/domain/types";
-import type { EventDoc, ServerParticipant } from "./eventDoc";
+import type { MatchView, MeView, OrganizerView, PublicView } from "../src/domain/api.js";
+import { LIMITS } from "../src/domain/types.js";
+import type { EventDoc, ServerParticipant } from "./eventDoc.js";
 
 const round = (doc: EventDoc) => doc.draw?.round ?? null;
 

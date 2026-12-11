@@ -1,5 +1,5 @@
 // Shapes shared by the browser and the server for POST /api/rpc (specs/004-online-draw/contracts/rpc-api.md).
-import type { Id } from "./types";
+import type { Id } from "./types.js";
 
 export interface WishItem {
   id: Id;
