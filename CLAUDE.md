@@ -40,8 +40,9 @@ exposes the dev server to phones on the same network.
 ## Process and governance
 
 - `.specify/memory/constitution.md` overrides other practices. Key rules: surprise is sacred,
-  a correct draw or no draw (exact feasibility check), client-only and private, tested core
-  logic, WCAG AA and reduced motion, confirmation for destructive actions, and no feature beyond
+  a correct draw or no draw (exact feasibility check), private by design with at most a minimal
+  backend (2.0.0: no accounts or tracking, auto-deleted data, nobody can fetch all pairings),
+  tested core logic, WCAG AA and reduced motion, confirmation for destructive actions, and no feature beyond
   the approved spec (YAGNI).
 - Features follow Spec Kit: specify → clarify → plan → tasks → analyze → implement (the
   `speckit-*` skills). Don't implement while the spec has `[NEEDS CLARIFICATION]` markers.
@@ -50,6 +51,11 @@ exposes the dev server to phones on the same network.
 - Feature 001's spec, plan, data model and contracts (draw API, share-link format, storage
   schema) are in `specs/001-secret-santa-generator/`; feature 002 (intro screen) is in
   `specs/002-intro-screen/`. Read the relevant contract before changing those modules.
+- Feature 004 (online draw, in progress on `004-online-draw`) replaces pass-and-play and the
+  per-person payload links with a group link, name claims on each person's own phone, wishlists
+  and a server-side draw (one Vercel Function `api/rpc.ts` + Upstash Redis). Its plan and
+  contracts are in `specs/004-online-draw/`; the Architecture section below still describes the
+  device-only app until 004 is implemented.
 
 ## Architecture
 
