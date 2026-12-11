@@ -29,10 +29,10 @@ export function ManageEventPanel({ state, dispatch, onDone }: Props) {
   };
 
   return (
-    <div className="grid gap-6">
-      <section aria-labelledby="manage-heading" className="card p-5 sm:p-6">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 id="manage-heading" className="font-display text-3xl font-semibold text-evergreen">
+    <div className="grid gap-3">
+      <section aria-labelledby="manage-heading" className="card p-[15px]">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 id="manage-heading" className="section-title">
             {copy.manageHeading}
           </h2>
           <button type="button" className="btn-primary" onClick={onDone}>
@@ -42,14 +42,14 @@ export function ManageEventPanel({ state, dispatch, onDone }: Props) {
         <EventDetailsForm event={event} dispatch={dispatch} />
       </section>
 
-      <section aria-labelledby="manage-people" className="card p-5 sm:p-6">
-        <h3 id="manage-people" className="font-display text-2xl font-semibold text-evergreen">
+      <section aria-labelledby="manage-people" className="card p-[15px]">
+        <h3 id="manage-people" className="section-title">
           {copy.participantsHeading}
         </h3>
-        <p className="mt-1 rounded-lg bg-cream-dark p-3 text-sm">🔒 {copy.lockedNote}</p>
-        <ul className="mt-3 divide-y divide-cream-dark">
+        <p className="mt-2 rounded-lg bg-notice px-2.5 py-2 text-[0.8125rem] text-ink-soft">{copy.lockedNote}</p>
+        <ul className="mt-2 divide-y divide-edge border-t border-edge">
           {participants.map((p) => (
-            <li key={p.id} className="py-3">
+            <li key={p.id} className="py-1">
               {editingId === p.id ? (
                 <ParticipantEditor
                   initial={{ name: p.name, email: p.email, wishlist: p.wishlist }}
@@ -59,14 +59,14 @@ export function ManageEventPanel({ state, dispatch, onDone }: Props) {
                   onCancel={() => setEditingId(null)}
                 />
               ) : (
-                <div className="flex items-start gap-3">
+                <div className="flex items-center gap-1.5">
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold break-words">{p.name}</p>
                     {(p.email || p.wishlist) && (
                       <p className="text-sm break-words text-ink-soft">{[p.email, p.wishlist].filter(Boolean).join(" · ")}</p>
                     )}
                   </div>
-                  <button type="button" className="btn-secondary btn-small" aria-label={`${copy.edit} ${p.name}`} onClick={() => setEditingId(p.id)}>
+                  <button type="button" className="btn-stitched shrink-0" aria-label={`${copy.edit} ${p.name}`} onClick={() => setEditingId(p.id)}>
                     {copy.edit}
                   </button>
                 </div>
@@ -76,7 +76,7 @@ export function ManageEventPanel({ state, dispatch, onDone }: Props) {
         </ul>
         {event.exclusionsEnabled && exclusions.length > 0 && (
           <>
-            <h4 className="mt-4 font-semibold">{copy.rulesReadOnly}</h4>
+            <h4 className="mt-3 font-display text-sm font-semibold text-evergreen">{copy.rulesReadOnly}</h4>
             <ul className="mt-2 flex flex-wrap gap-2">
               {exclusions.map((r) => (
                 <li key={r.id} className="rounded-full bg-cream-dark px-3 py-1 text-sm font-semibold">
@@ -89,10 +89,10 @@ export function ManageEventPanel({ state, dispatch, onDone }: Props) {
       </section>
 
       <div className="flex flex-wrap justify-center gap-3">
-        <button type="button" className="btn-ghost-light" onClick={() => setConfirm("reset")}>
-          ↺ {copy.resetDraw}
+        <button type="button" className="btn-secondary" onClick={() => setConfirm("reset")}>
+          {copy.resetDraw}
         </button>
-        <button type="button" className="btn-ghost-light" onClick={() => setConfirm("new")}>
+        <button type="button" className="btn-secondary" onClick={() => setConfirm("new")}>
           {copy.newEvent}
         </button>
       </div>

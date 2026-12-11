@@ -64,36 +64,36 @@ export function RevealScreen({ state, dispatch, justDrew }: Props) {
   }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-3">
       {justDrew && (
-        <p role="status" className="fade-in rounded-xl bg-gold px-4 py-3 text-center font-semibold text-pine">
-          🎉 {copy.drawSuccess}
+        <p role="status" className="notice fade-in">
+          {copy.drawSuccess}
         </p>
       )}
-      <section aria-labelledby="reveal-list-heading" className="card p-5 sm:p-6">
-        <h2 ref={listHeading} tabIndex={-1} id="reveal-list-heading" className="font-display text-3xl font-semibold text-evergreen">
+      <section aria-labelledby="reveal-list-heading" className="card p-[15px]">
+        <h2 ref={listHeading} tabIndex={-1} id="reveal-list-heading" className="section-title">
           {copy.revealHeading}
         </h2>
-        <p className="mt-1 text-ink-soft">{copy.revealIntro}</p>
+        <p className="mt-2 text-ink-soft">{copy.revealIntro}</p>
         {(event.budget || event.exchangeDate) && (
           <p className="mt-2 text-sm font-semibold text-ink-soft">
             {[event.budget && `${copy.budgetLabel}: ${event.budget}`, event.exchangeDate && formatDate(event.exchangeDate)].filter(Boolean).join(" · ")}
           </p>
         )}
-        <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+        <ul className="mt-3 grid gap-1.5">
           {participants.map((p) => {
             const seen = draw.viewed.includes(p.id);
             const sent = draw.sent.includes(p.id);
             return (
-              <li key={p.id} className="flex items-stretch gap-2">
+              <li key={p.id} className="flex items-center gap-2">
                 <button
                   type="button"
-                  className="flex min-h-14 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border-2 border-evergreen bg-white px-4 py-2 text-left font-semibold text-evergreen transition-colors hover:bg-evergreen hover:text-cream"
+                  className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-lg border border-evergreen bg-field px-3 py-1.5 text-left font-display font-semibold text-evergreen hover:bg-[#e8ebdd]"
                   onClick={() => setConfirming(p)}
                 >
-                  <span className="min-w-0 break-words">{p.name}</span>
+                  <span className="min-w-0 wrap-anywhere">{p.name}</span>
                   {(seen || sent) && (
-                    <span className="flex shrink-0 flex-wrap justify-end gap-1">
+                    <span className="flex max-w-[45%] flex-wrap justify-end gap-1 font-sans">
                       {seen && (
                         <span className="rounded-full bg-cream-dark px-2 py-0.5 text-xs text-ink">✓ {copy.viewed}</span>
                       )}
@@ -105,7 +105,7 @@ export function RevealScreen({ state, dispatch, justDrew }: Props) {
                 </button>
                 <button
                   type="button"
-                  className="btn-secondary btn-small min-h-14 rounded-xl"
+                  className="btn-stitched shrink-0"
                   aria-label={`${copy.share} ${p.name}'s result`}
                   onClick={() => setSharing(p)}
                 >
@@ -118,8 +118,8 @@ export function RevealScreen({ state, dispatch, justDrew }: Props) {
       </section>
 
       <div className="flex justify-center">
-        <button type="button" className="btn-ghost-light" onClick={() => setView({ kind: "manage" })}>
-          ⚙️ {copy.manageEvent}
+        <button type="button" className="btn-secondary" onClick={() => setView({ kind: "manage" })}>
+          {copy.manageEvent}
         </button>
       </div>
 
@@ -129,6 +129,7 @@ export function RevealScreen({ state, dispatch, justDrew }: Props) {
         body={copy.confirmIdentityBody}
         confirmLabel={copy.confirmIdentityYes(confirming?.name ?? "")}
         cancelLabel={copy.notMe}
+        identity
         onCancel={() => setConfirming(null)}
         onConfirm={() => {
           if (!confirming) return;
@@ -186,14 +187,14 @@ function ShareDialog({
           e.preventDefault();
           onClose();
         }}
-        className="card m-auto w-[min(92vw,30rem)] p-6"
+        className="panel max-w-[28rem]"
       >
         {participant && payload && (
           <>
-            <h2 id="share-title" className="font-display text-2xl font-semibold text-evergreen">
+            <h2 id="share-title" className="section-title">
               {copy.shareHeading(participant.name)}
             </h2>
-            <p className="mt-1 text-ink-soft">{copy.shareIntro}</p>
+            <p className="mt-2 text-ink-soft">{copy.shareIntro}</p>
             {local && (
               <p role="note" className="mt-3 rounded-lg bg-cream-dark p-3 text-sm font-medium">
                 ℹ️ {copy.localOnly}
@@ -203,7 +204,7 @@ function ShareDialog({
               <ShareRow label={copy.copyLink} help={copy.copyLinkHelp}>
                 <button
                   type="button"
-                  className="btn-primary btn-small"
+                  className="btn-primary"
                   disabled={local}
                   onClick={() => {
                     // Mark before copying so the manual-copy fallback counts too.
@@ -217,12 +218,12 @@ function ShareDialog({
               {participant.email && (
                 <ShareRow label={copy.emailAction} help={isLongLink(link) && !local ? `${copy.emailHelp} ${copy.emailLongLink}` : copy.emailHelp}>
                   {local ? (
-                    <button type="button" className="btn-primary btn-small" disabled>
+                    <button type="button" className="btn-primary" disabled>
                       ✉️ {copy.emailAction}
                     </button>
                   ) : (
                     <a
-                      className="btn-primary btn-small"
+                      className="btn-primary"
                       href={buildMailto(participant.email, payload, link)}
                       onClick={() => onShared(participant.id)}
                     >
@@ -232,7 +233,7 @@ function ShareDialog({
                 </ShareRow>
               )}
               <ShareRow label={copy.copyMessage} help={copy.copyMessageHelp}>
-                <button type="button" className="btn-secondary btn-small" onClick={() => setConfirmMessage(true)}>
+                <button type="button" className="btn-secondary" onClick={() => setConfirmMessage(true)}>
                   📝 {copy.copyMessage}
                 </button>
               </ShareRow>
@@ -265,12 +266,12 @@ function ShareDialog({
 
 function ShareRow({ label, help, children }: { label: string; help: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-cream-dark p-3">
-      <div className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-edge p-2.5">
+      <div className="min-w-0 flex-[1_1_10rem]">
         <p className="font-semibold">{label}</p>
         <p className="text-sm text-ink-soft">{help}</p>
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

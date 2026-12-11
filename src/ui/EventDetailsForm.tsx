@@ -11,8 +11,8 @@ export function EventDetailsForm({ event, dispatch }: { event: EventDetails; dis
   const past = isPastDate(event.exchangeDate);
 
   return (
-    <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
-      <div>
+    <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-2">
+      <div className="col-span-2">
         <label htmlFor={`${id}-name`} className="field-label">
           {copy.eventName}
         </label>
@@ -59,7 +59,7 @@ export function EventDetailsForm({ event, dispatch }: { event: EventDetails; dis
         />
       </div>
       {past && (
-        <p id={`${id}-date-warn`} role="status" className="text-sm font-medium text-ink-soft sm:col-span-3">
+        <p id={`${id}-date-warn`} role="status" className="text-sm font-medium text-ink-soft col-span-2">
           ⚠️ {copy.pastDateWarning}
         </p>
       )}

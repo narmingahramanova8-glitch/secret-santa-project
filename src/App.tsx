@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import garland from "./assets/storybook/garland-header.png";
 import { copy } from "./copy";
 import type { AppState } from "./domain/types";
 import { emptyState } from "./state/reducer";
@@ -13,16 +14,15 @@ export function Shell({ children, banner, subtitle }: { children: ReactNode; ban
   return (
     <>
       {banner}
-      <div className="mx-auto w-full max-w-3xl px-4 pt-8 pb-16 sm:px-6">
-        <header className="mb-8 text-center">
-          <p className="text-4xl" aria-hidden="true">
-            🎄
-          </p>
-          <h1 className="font-display text-4xl font-semibold text-cream sm:text-5xl">
-            {copy.appName}
-            <span className="text-gold">.</span>
+      <div className="storybook mx-auto w-full max-w-[30rem] px-[13px] pt-[19px] sm:px-[18px]">
+        <header className="px-1.5 pb-[15px] text-center">
+          <img src={garland} alt="" width={290} height={97} className="art -mb-2" />
+          <h1 className="font-display text-[2.625rem]/[1.12] font-semibold tracking-[-.045em] text-berry">
+            {copy.appName}.
           </h1>
-          <p className="mx-auto mt-2 max-w-md break-words text-cream/80">{subtitle || copy.tagline}</p>
+          <p className="mx-auto mt-[5px] max-w-[270px] font-display text-base/[1.35] wrap-anywhere text-ink-soft italic">
+            {subtitle || copy.tagline}
+          </p>
         </header>
         <main>{children}</main>
       </div>

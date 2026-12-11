@@ -50,7 +50,7 @@ export function ParticipantEditor({ initial = EMPTY, submitLabel, onSubmit, onCa
       className: "field",
     };
     return (
-      <div className={k === "wishlist" ? "sm:col-span-2" : undefined}>
+      <div className={k === "wishlist" ? "col-span-2 min-w-0" : "min-w-0"}>
         <label htmlFor={fid} className="field-label">
           {label}
         </label>
@@ -69,15 +69,15 @@ export function ParticipantEditor({ initial = EMPTY, submitLabel, onSubmit, onCa
   };
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2">
+    <form onSubmit={submit} noValidate className="grid grid-cols-2 gap-2">
       {field("name", copy.name, { max: LIMITS.name * 2 })}
       {field("email", copy.email, { type: "email", placeholder: "name@example.com", max: 254 })}
       {field("wishlist", copy.wishlist, { placeholder: copy.wishlistPlaceholder, max: LIMITS.wishlist, area: true })}
       <div aria-live="polite" className="sr-only">
         {Object.values(errors).filter(Boolean).join(" ")}
       </div>
-      {note && <p className="text-sm text-ink-soft sm:col-span-2">{note}</p>}
-      <div className="flex flex-wrap gap-2 sm:col-span-2">
+      {note && <p className="text-sm text-ink-soft col-span-2">{note}</p>}
+      <div className="flex flex-wrap gap-2 col-span-2">
         <button type="submit" className="btn-primary">
           {submitLabel}
         </button>

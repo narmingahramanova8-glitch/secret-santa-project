@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import fox from "../assets/storybook/scene-fox-envelope.png";
 import { copy } from "../copy";
 import { formatDate } from "../domain/validation";
 import { decodePayload } from "../share/shareLink";
@@ -31,11 +32,9 @@ export function SharedRevealPage({ encoded }: { encoded: string }) {
 
   if (!result.ok) {
     return (
-      <div className="card mx-auto max-w-md p-6 text-center">
-        <p className="text-5xl" aria-hidden="true">
-          🧩
-        </p>
-        <h2 className="font-display mt-2 text-2xl font-semibold text-evergreen">
+      <div className="card px-4 py-5 text-center">
+        <img src={fox} alt="" width={144} height={144} className="art mb-3" />
+        <h2 className="section-title">
           {result.error === "newer" ? copy.sharedNewer : copy.sharedBroken}
         </h2>
         <a className="btn-secondary mt-5" href={organizerLink}>
@@ -65,22 +64,21 @@ export function SharedRevealPage({ encoded }: { encoded: string }) {
   }
 
   return (
-    <div className="card mx-auto max-w-md p-6 text-center">
-      <p className="text-6xl" aria-hidden="true">
-        🎁
-      </p>
-      <p className="mt-3 text-sm font-semibold tracking-wide text-ink-soft uppercase">{p.e}</p>
-      <h2 className="font-display mt-1 text-3xl font-semibold text-evergreen">{copy.sharedWaiting(p.g)}</h2>
-      <button ref={startRef} type="button" className="btn-primary mt-6 w-full" onClick={() => setStage("confirm")}>
+    <div className="card px-4 py-5 text-center">
+      <img src={fox} alt="" width={144} height={144} className="art mb-3" />
+      <p className="overline">{p.e}</p>
+      <h2 className="section-title mt-1 mb-3.5 text-[1.8125rem]">{copy.sharedWaiting(p.g)}</h2>
+      <button ref={startRef} type="button" className="btn-primary w-full" onClick={() => setStage("confirm")}>
         {copy.confirmIdentityYes(p.g)}
       </button>
-      <p className="mt-4 text-sm text-ink-soft">{copy.sharedOn(formatDate(p.t))}</p>
+      <p className="mt-2.5 text-[0.8125rem] text-ink-soft">{copy.sharedOn(formatDate(p.t))}</p>
       <ConfirmDialog
         open={stage === "confirm"}
         title={copy.confirmIdentityTitle(p.g)}
         body={copy.confirmIdentityBody}
         confirmLabel={copy.confirmIdentityYes(p.g)}
         cancelLabel={copy.notMe}
+        identity
         onCancel={() => setStage("intro")}
         onConfirm={() => setStage("revealed")}
       />

@@ -1,4 +1,7 @@
 import { useId, useState } from "react";
+import bells from "../assets/storybook/divider-bells.png";
+import hedgehog from "../assets/storybook/scene-hedgehog-list.png";
+import holly from "../assets/storybook/sprig-holly.png";
 import { copy } from "../copy";
 import { draw } from "../domain/draw";
 import { newId } from "../domain/ids";
@@ -57,29 +60,33 @@ export function SetupScreen({ state, dispatch, onDrawn }: Props) {
   };
 
   return (
-    <div className="grid gap-6">
-      <section aria-labelledby="event-heading" className="card p-5 sm:p-6">
-        <h2 id="event-heading" className="font-display mb-4 text-2xl font-semibold text-evergreen">
-          {copy.eventHeading}
-        </h2>
+    <div className="grid gap-3">
+      <section aria-labelledby="event-heading" className="card p-[15px]">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 id="event-heading" className="section-title">{copy.eventHeading}</h2>
+          <img src={holly} alt="" width={39} height={26} className="art mx-0 shrink-0" />
+        </div>
         <EventDetailsForm event={event} dispatch={dispatch} />
       </section>
 
-      <section aria-labelledby="people-heading" className="card p-5 sm:p-6">
-        <div className="mb-4 flex items-baseline justify-between gap-3">
-          <h2 id="people-heading" className="font-display text-2xl font-semibold text-evergreen">
+      <section aria-labelledby="people-heading" className="card p-[15px]">
+        <div className="mb-3 flex items-baseline justify-between gap-2">
+          <h2 id="people-heading" className="section-title">
             {copy.participantsHeading}
           </h2>
-          <span className="text-sm font-semibold text-ink-soft">{copy.participantCount(participants.length)}</span>
+          <span className="shrink-0 text-[0.8125rem] font-semibold text-ink-soft">{copy.participantCount(participants.length)}</span>
         </div>
         <ParticipantEditor submitLabel={copy.addParticipant} onSubmit={addParticipant} />
 
         {participants.length === 0 ? (
-          <p className="mt-5 text-ink-soft">{copy.noParticipants}</p>
+          <div className="mt-3 grid grid-cols-[84px_minmax(0,1fr)] items-center gap-3 border-t border-dashed border-edge pt-2.5">
+            <img src={hedgehog} alt="" width={84} height={84} className="art" />
+            <p className="text-[0.8125rem] text-ink-soft">{copy.noParticipants}</p>
+          </div>
         ) : (
-          <ul className="mt-5 divide-y divide-cream-dark border-t border-cream-dark">
+          <ul className="mt-2 divide-y divide-edge border-t border-edge">
             {participants.map((p) => (
-              <li key={p.id} className="py-3">
+              <li key={p.id} className="py-1">
                 {editingId === p.id ? (
                   <ParticipantEditor
                     initial={{ name: p.name, email: p.email, wishlist: p.wishlist }}
@@ -88,7 +95,7 @@ export function SetupScreen({ state, dispatch, onDrawn }: Props) {
                     onCancel={() => setEditingId(null)}
                   />
                 ) : (
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-center gap-1.5">
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold break-words">{p.name}</p>
                       {(p.email || p.wishlist) && (
@@ -97,12 +104,12 @@ export function SetupScreen({ state, dispatch, onDrawn }: Props) {
                         </p>
                       )}
                     </div>
-                    <button type="button" className="btn-secondary btn-small" onClick={() => setEditingId(p.id)} aria-label={`${copy.edit} ${p.name}`}>
+                    <button type="button" className="btn-stitched shrink-0" onClick={() => setEditingId(p.id)} aria-label={`${copy.edit} ${p.name}`}>
                       {copy.edit}
                     </button>
                     <button
                       type="button"
-                      className="btn btn-small border border-berry text-berry hover:bg-berry hover:text-cream"
+                      className="btn-stitched shrink-0 text-berry"
                       onClick={() => {
                         dispatch({ type: "removeParticipant", id: p.id });
                         setDrawError(null);
@@ -121,11 +128,12 @@ export function SetupScreen({ state, dispatch, onDrawn }: Props) {
 
       <ExclusionsSection state={state} dispatch={dispatch} onChange={() => setDrawError(null)} />
 
-      <section aria-label={copy.draw} className="flex flex-col items-center gap-3 py-2 text-center">
-        <button type="button" className="btn-primary min-h-14 px-10 text-lg" disabled={!!drawBlocker} aria-describedby="draw-hint" onClick={runDraw}>
-          ✨ {copy.draw}
+      <section aria-label={copy.draw} className="flex flex-col items-center gap-1.5 pt-2 text-center">
+        {!tooFew && <img src={bells} alt="" width={135} height={27} className="art" />}
+        <button type="button" className="btn-primary min-h-[49px] min-w-[170px] text-base" disabled={!!drawBlocker} aria-describedby="draw-hint" onClick={runDraw}>
+          {copy.draw}
         </button>
-        <p id="draw-hint" className="text-sm text-cream/80">
+        <p id="draw-hint" className="text-[0.8125rem] text-ink-soft">
           {drawBlocker ?? ""}
         </p>
         {drawError && (
@@ -138,7 +146,7 @@ export function SetupScreen({ state, dispatch, onDrawn }: Props) {
           </div>
         )}
         {(participants.length > 0 || event.name) && (
-          <button type="button" className="mt-4 text-sm text-cream/70 underline underline-offset-4 hover:text-cream" onClick={() => setConfirmNew(true)}>
+          <button type="button" className="btn-link" onClick={() => setConfirmNew(true)}>
             {copy.newEvent}
           </button>
         )}
@@ -196,15 +204,15 @@ function ExclusionsSection({ state, dispatch, onChange }: { state: AppState; dis
   );
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="card p-5 sm:p-6">
-      <h2 id={`${id}-heading`} className="font-display text-2xl font-semibold text-evergreen">
+    <section aria-labelledby={`${id}-heading`} className="card p-[15px]">
+      <h2 id={`${id}-heading`} className="section-title">
         {copy.exclusionsHeading}
       </h2>
-      <label className="mt-3 flex cursor-pointer items-start gap-3">
+      <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-2 text-[0.8125rem]">
         <input
           type="checkbox"
           role="switch"
-          className="mt-1 size-5 accent-evergreen"
+          className="mt-0.5 size-5 shrink-0 accent-evergreen"
           checked={event.exclusionsEnabled}
           onChange={(e) => {
             dispatch({ type: "setExclusionsEnabled", enabled: e.target.checked });
@@ -213,7 +221,7 @@ function ExclusionsSection({ state, dispatch, onChange }: { state: AppState; dis
         />
         <span>
           <span className="font-semibold">{copy.exclusionsToggle}</span>
-          <span className="block text-sm text-ink-soft">{copy.exclusionsHelp}</span>
+          <span className="mt-0.5 block text-[0.8125rem] text-ink-soft">{copy.exclusionsHelp}</span>
         </span>
       </label>
 
@@ -221,16 +229,13 @@ function ExclusionsSection({ state, dispatch, onChange }: { state: AppState; dis
 
       {event.exclusionsEnabled && (
         <div className="mt-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="grid grid-cols-2 gap-2">
             {picker(a, setA, copy.rulePersonA, "a")}
-            <span aria-hidden="true" className="hidden pb-2 text-xl text-berry sm:block">
-              ✕
-            </span>
             {picker(b, setB, copy.rulePersonB, "b")}
-            <button type="button" className="btn-secondary" onClick={addRule} disabled={participants.length < 2}>
-              {copy.addRule}
-            </button>
           </div>
+          <button type="button" className="btn-secondary mt-2" onClick={addRule} disabled={participants.length < 2}>
+            {copy.addRule}
+          </button>
           <p aria-live="polite" className="error-text mt-2 min-h-5">
             {error ?? ""}
           </p>
@@ -245,7 +250,7 @@ function ExclusionsSection({ state, dispatch, onChange }: { state: AppState; dis
                   </span>
                   <button
                     type="button"
-                    className="grid size-8 place-items-center rounded-full hover:bg-berry hover:text-cream"
+                    className="btn-stitched shrink-0"
                     aria-label={`${copy.remove} rule ${nameOf(r.a)} and ${nameOf(r.b)}`}
                     onClick={() => {
                       dispatch({ type: "removeRule", id: r.id });

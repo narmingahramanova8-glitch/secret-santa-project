@@ -135,6 +135,8 @@ export const copy = {
   openOrganizerApp: "Organize your own Secret Santa",
 
   // Intro screen (feature 002)
+  introTitle: "Merry Christmas!",
+  introTagline: "A little magic, a little mystery, lots of joyful surprises. Join the Secret Santa adventure!",
   introStart: "Start the game",
   introReplay: "Watch the intro again",
 } as const;
