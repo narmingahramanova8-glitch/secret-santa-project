@@ -9,6 +9,7 @@ All links are `<appBase>#/<kind>/...`. Everything after `#` stays in the browser
 | Personal | `#/p/<eventId>/<participantToken>` | One participant (shown after claiming; or sent by the organizer after a reset) | Stores the token on the device after `getMe` succeeds, then replaces the address with `#/e/<eventId>`. A refused token → "This personal link no longer works; ask the organizer." |
 | Organizer | `#/o/<eventId>/<organizerToken>` | Organizer only | Stores organizer access after `getOrganizer` succeeds, then replaces the address with `#/e/<eventId>`. |
 | Home | `#/` or empty | — | "My events", or event creation when the device remembers none. |
+| New | `#/new` | — | Event creation, from "New event" or a gone/broken link page. |
 | Old (001) | `#/r/<payload>` | — | "This link is from an older version of the app" page; the payload is not decoded or shown. |
 
 ## Rules

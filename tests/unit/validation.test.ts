@@ -5,15 +5,13 @@ import {
   normalizeName,
   todayLocal,
   validateBudget,
-  validateEmail,
   validateEventName,
-  validateParticipant,
+  validateParticipantName,
   validateRule,
-  validateWishlist,
 } from "../../src/domain/validation";
-import type { ExclusionRule, Participant } from "../../src/domain/types";
+import type { ExclusionRule } from "../../src/domain/types";
 
-const p = (id: string, name: string): Participant => ({ id, name, email: "", wishlist: "" });
+const p = (id: string, name: string) => ({ id, name });
 
 describe("name normalisation", () => {
   it("trims, collapses inner whitespace and applies NFC", () => {
@@ -26,39 +24,29 @@ describe("name normalisation", () => {
   });
 });
 
-describe("participant validation", () => {
+describe("participant names", () => {
   const existing = [p("1", "Sam"), p("2", "Mary Ann")];
 
-  it("accepts a valid new participant", () => {
-    expect(validateParticipant({ name: "Alex", email: "", wishlist: "" }, existing)).toEqual({});
+  it("accepts a valid new name", () => {
+    expect(validateParticipantName("Alex", existing)).toBeUndefined();
   });
   it("requires a name of 1–40 characters", () => {
-    expect(validateParticipant({ name: "   ", email: "", wishlist: "" }, []).name).toBeDefined();
-    expect(validateParticipant({ name: "x".repeat(41), email: "", wishlist: "" }, []).name).toBeDefined();
-    expect(validateParticipant({ name: "x".repeat(40), email: "", wishlist: "" }, []).name).toBeUndefined();
+    expect(validateParticipantName("   ", [])).toBeDefined();
+    expect(validateParticipantName("x".repeat(41), [])).toBeDefined();
+    expect(validateParticipantName("x".repeat(40), [])).toBeUndefined();
   });
   it("refuses duplicate names regardless of case and spacing", () => {
-    expect(validateParticipant({ name: "sam ", email: "", wishlist: "" }, existing).name).toMatch(/already/i);
-    expect(validateParticipant({ name: "mary  ann", email: "", wishlist: "" }, existing).name).toMatch(/already/i);
+    expect(validateParticipantName("sam ", existing)).toMatch(/already/i);
+    expect(validateParticipantName("mary  ann", existing)).toMatch(/already/i);
   });
   it("lets a participant keep their own name when editing", () => {
-    expect(validateParticipant({ name: "SAM", email: "", wishlist: "" }, existing, "1").name).toBeUndefined();
+    expect(validateParticipantName("SAM", existing, "1")).toBeUndefined();
   });
   it("refuses the 51st participant", () => {
     const fifty = Array.from({ length: 50 }, (_, i) => p(String(i), `P${i}`));
-    expect(validateParticipant({ name: "New", email: "", wishlist: "" }, fifty).name).toMatch(/50/);
+    expect(validateParticipantName("New", fifty)).toMatch(/50/);
     // editing within a full list is fine
-    expect(validateParticipant({ name: "P0 edited", email: "", wishlist: "" }, fifty, "0").name).toBeUndefined();
-  });
-  it("validates email format only when present", () => {
-    expect(validateEmail("")).toBeUndefined();
-    expect(validateEmail("a@b.co")).toBeUndefined();
-    expect(validateEmail("not-an-email")).toBeDefined();
-    expect(validateEmail("a b@c.de")).toBeDefined();
-  });
-  it("caps wishlist at 500 characters", () => {
-    expect(validateWishlist("x".repeat(500))).toBeUndefined();
-    expect(validateWishlist("x".repeat(501))).toBeDefined();
+    expect(validateParticipantName("P0 edited", fifty, "0")).toBeUndefined();
   });
 });
 

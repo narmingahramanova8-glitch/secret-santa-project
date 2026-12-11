@@ -1,13 +1,12 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
-import { App, Shell } from "./App";
+import { App } from "./App";
 import { copy } from "./copy";
-import { readShareHash } from "./share/shareLink";
+import { parseRoute } from "./share/links";
 import { IntroScreen } from "./ui/IntroScreen";
-import { SharedRevealPage } from "./ui/SharedRevealPage";
 
-/** Hash routing on load and on every hashchange (FR-026e), with the intro over either page. */
+/** Hash routing on load and on every hashchange (contracts/links.md), with the intro over every page. */
 function Root() {
   const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {
@@ -33,15 +32,7 @@ function Root() {
     if (!intro.open && intro.replay) replayRef.current?.focus();
   }, [intro]);
 
-  const shared = readShareHash(hash);
-  const page =
-    shared !== null ? (
-      <Shell>
-        <SharedRevealPage encoded={shared} />
-      </Shell>
-    ) : (
-      <App />
-    );
+  const page = <App route={parseRoute(hash)} />;
 
   return (
     <>

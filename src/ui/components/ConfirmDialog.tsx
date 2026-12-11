@@ -9,13 +9,15 @@ interface Props {
   confirmLabel: string;
   cancelLabel?: string;
   identity?: boolean;
+  /** Only the confirm button (an acknowledgement). */
+  single?: boolean;
   tone?: "default" | "danger";
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 /** Native modal dialog: focus trap, Escape = cancel, focus returns to the opener. */
-export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, identity, tone = "default", onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, identity, single, tone = "default", onConfirm, onCancel }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const bodyId = useId();
@@ -48,9 +50,11 @@ export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, id
         </div>
       )}
       <div className="mt-3.5 flex flex-wrap justify-end gap-2">
-        <button type="button" className="btn-secondary" onClick={onCancel}>
-          {cancelLabel ?? copy.cancel}
-        </button>
+        {!single && (
+          <button type="button" className="btn-secondary" onClick={onCancel}>
+            {cancelLabel ?? copy.cancel}
+          </button>
+        )}
         <button
           type="button"
           autoFocus

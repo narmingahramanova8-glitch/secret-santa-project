@@ -1,14 +1,16 @@
 import { useId } from "react";
 import { copy } from "../copy";
-import { LIMITS, type EventDetails } from "../domain/types";
+import type { EventDetailsDto } from "../domain/api";
+import { LIMITS } from "../domain/types";
 import { isPastDate, validateEventName } from "../domain/validation";
-import type { Action } from "../state/reducer";
 
-/** Event name, date and budget (FR-001, FR-002). Used in setup and in Manage event. */
-export function EventDetailsForm({ event, dispatch }: { event: EventDetails; dispatch: (a: Action) => void }) {
+type Details = Pick<EventDetailsDto, "name" | "exchangeDate" | "budget">;
+
+/** Event name, date and budget (001 FR-001, FR-002). Used when creating and when organizing. */
+export function EventDetailsForm({ value, onChange, showErrors = false }: { value: Details; onChange: (patch: Partial<Details>) => void; showErrors?: boolean }) {
   const id = useId();
-  const nameError = event.name !== "" ? validateEventName(event.name) : undefined;
-  const past = isPastDate(event.exchangeDate);
+  const nameError = value.name !== "" || showErrors ? validateEventName(value.name) : undefined;
+  const past = isPastDate(value.exchangeDate);
 
   return (
     <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-2">
@@ -19,12 +21,12 @@ export function EventDetailsForm({ event, dispatch }: { event: EventDetails; dis
         <input
           id={`${id}-name`}
           className="field"
-          value={event.name}
+          value={value.name}
           maxLength={LIMITS.eventName}
           placeholder={copy.eventNamePlaceholder}
           aria-invalid={nameError ? true : undefined}
           aria-describedby={nameError ? `${id}-name-err` : undefined}
-          onChange={(e) => dispatch({ type: "setEventDetails", name: e.target.value })}
+          onChange={(e) => onChange({ name: e.target.value })}
         />
         {nameError && (
           <p id={`${id}-name-err`} className="error-text mt-1">
@@ -40,9 +42,9 @@ export function EventDetailsForm({ event, dispatch }: { event: EventDetails; dis
           id={`${id}-date`}
           type="date"
           className="field"
-          value={event.exchangeDate ?? ""}
+          value={value.exchangeDate ?? ""}
           aria-describedby={past ? `${id}-date-warn` : undefined}
-          onChange={(e) => dispatch({ type: "setEventDetails", exchangeDate: e.target.value || null })}
+          onChange={(e) => onChange({ exchangeDate: e.target.value || null })}
         />
       </div>
       <div>
@@ -52,14 +54,14 @@ export function EventDetailsForm({ event, dispatch }: { event: EventDetails; dis
         <input
           id={`${id}-budget`}
           className="field"
-          value={event.budget}
+          value={value.budget}
           maxLength={LIMITS.budget}
           placeholder={copy.budgetPlaceholder}
-          onChange={(e) => dispatch({ type: "setEventDetails", budget: e.target.value })}
+          onChange={(e) => onChange({ budget: e.target.value })}
         />
       </div>
       {past && (
-        <p id={`${id}-date-warn`} role="status" className="text-sm font-medium text-ink-soft col-span-2">
+        <p id={`${id}-date-warn`} role="status" className="col-span-2 text-sm font-medium text-ink-soft">
           ⚠️ {copy.pastDateWarning}
         </p>
       )}

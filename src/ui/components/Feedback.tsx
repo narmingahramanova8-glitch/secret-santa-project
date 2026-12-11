@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { copy } from "../../copy";
+import type { ClientErrorCode } from "../../domain/api";
 import { copyText } from "../clipboard";
 
 /** "Copied!" toast, announced politely. */
@@ -85,6 +86,45 @@ export function StorageBanner() {
   return (
     <div role="status" className="notice rounded-none">
       {copy.storageUnavailable}
+    </div>
+  );
+}
+
+/** Plain-language text for a failed call (FR-070). */
+export function errorText(error: ClientErrorCode): string {
+  switch (error) {
+    case "offline":
+      return copy.errOffline;
+    case "busy":
+      return copy.errBusy;
+    case "rate-limited":
+      return copy.errRateLimited;
+    case "invalid":
+      return copy.errInvalid;
+    case "not-allowed":
+    case "forbidden":
+    case "taken":
+    case "confirm-required":
+    case "impossible":
+    case "not-found":
+      return copy.errNotAllowed;
+    default:
+      return copy.errServer;
+  }
+}
+
+/** A failed call (`error`) or a ready-made message, with an optional Retry. */
+export function ErrorNotice({ error, message, onRetry }: { error?: ClientErrorCode | null; message?: string | null; onRetry?: () => void }) {
+  const text = message ?? (error ? errorText(error) : null);
+  if (!text) return null;
+  return (
+    <div role="alert" className="notice flex flex-wrap items-center justify-between gap-2">
+      <span>{text}</span>
+      {onRetry && (
+        <button type="button" className="btn-stitched" onClick={onRetry}>
+          {copy.retry}
+        </button>
+      )}
     </div>
   );
 }

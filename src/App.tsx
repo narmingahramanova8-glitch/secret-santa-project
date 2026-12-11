@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import garland from "./assets/storybook/garland-header.png";
 import { copy } from "./copy";
-import type { AppState } from "./domain/types";
-import { emptyState } from "./state/reducer";
-import { useEventStore } from "./state/useEventStore";
+import type { Route } from "./share/links";
+import { DeviceProvider, useDevice } from "./state/device";
+import type { DeviceState } from "./storage/schema";
 import { browserStorage, clear, load, probe, type LoadResult } from "./storage/storage";
 import { StorageBanner } from "./ui/components/Feedback";
+import { CreateEventScreen } from "./ui/CreateEventScreen";
+import { EventScreen } from "./ui/EventScreen";
+import { GoneScreen } from "./ui/GoneScreen";
+import { HomeScreen } from "./ui/HomeScreen";
 import { RecoveryScreen } from "./ui/RecoveryScreen";
-import { RevealScreen } from "./ui/RevealScreen";
-import { SetupScreen } from "./ui/SetupScreen";
+import { TokenIntake } from "./ui/TokenIntake";
 
 export function Shell({ children, banner, subtitle }: { children: ReactNode; banner?: ReactNode; subtitle?: string }) {
   return (
@@ -30,8 +33,8 @@ export function Shell({ children, banner, subtitle }: { children: ReactNode; ban
   );
 }
 
-/** Organizer app: load outcome → recovery, setup or reveal. */
-export function App() {
+/** Boot: read this device's memory (recovery when unreadable), then route by the hash. */
+export function App({ route }: { route: Route }) {
   const storage = useMemo(browserStorage, []);
   const [boot, setBoot] = useState(() => ({ available: probe(storage), result: load(storage) as LoadResult, key: 0 }));
 
@@ -50,52 +53,48 @@ export function App() {
     );
   }
 
-  const initial = boot.result.kind === "ok" ? boot.result.state : emptyState(new Date().toISOString());
+  const initial: DeviceState = boot.result.kind === "ok" ? boot.result.state : { events: [], legacy: null };
   return (
-    <EventApp
-      key={boot.key}
-      storage={storage}
-      initial={initial}
-      unavailable={!boot.available || boot.result.kind === "unavailable"}
-      onProblem={(result) => setBoot((b) => ({ ...b, result, key: b.key + 1 }))}
-    />
+    <DeviceProvider key={boot.key} storage={storage} initial={initial}>
+      <Routed route={route} unavailable={!boot.available || boot.result.kind === "unavailable"} />
+    </DeviceProvider>
   );
 }
 
-function EventApp({
-  storage,
-  initial,
-  unavailable,
-  onProblem,
-}: {
-  storage: Storage | undefined;
-  initial: AppState;
-  unavailable: boolean;
-  onProblem: (r: LoadResult) => void;
-}) {
-  const { state, dispatch, saveFailed, syncTick, externalProblem } = useEventStore(storage, initial, unavailable);
-  const [justDrew, setJustDrew] = useState(false);
-
-  useEffect(() => {
-    if (externalProblem) onProblem(externalProblem);
-  }, [externalProblem, onProblem]);
-
-  // Never put a recipient in the title (SC-004).
-  useEffect(() => {
-    document.title = state.event.name ? `${copy.appName}: ${state.event.name}` : copy.appName;
-  }, [state.event.name]);
-
-  useEffect(() => {
-    if (!state.draw) setJustDrew(false);
-  }, [state.draw]);
-
+function Routed({ route, unavailable }: { route: Route; unavailable: boolean }) {
+  const { saveFailed } = useDevice();
+  let page: ReactNode;
+  switch (route.kind) {
+    case "home":
+      page = <HomeScreen />;
+      break;
+    case "new":
+      page = <CreateEventScreen key="new" />;
+      break;
+    case "group":
+      page = <EventScreen key={route.eventId} eventId={route.eventId} />;
+      break;
+    case "personal":
+    case "organizer":
+      page = <TokenIntake key={`${route.kind}/${route.eventId}/${route.token}`} kind={route.kind} eventId={route.eventId} token={route.token} />;
+      break;
+    case "old":
+      page = <GoneScreen kind="old" />;
+      break;
+    case "broken":
+      page = <GoneScreen kind="broken" />;
+      break;
+  }
   return (
-    <Shell banner={saveFailed ? <StorageBanner /> : undefined} subtitle={state.draw ? state.event.name : undefined}>
-      {state.draw ? (
-        <RevealScreen key={syncTick} state={state} dispatch={dispatch} justDrew={justDrew} />
-      ) : (
-        <SetupScreen key={syncTick} state={state} dispatch={dispatch} onDrawn={() => setJustDrew(true)} />
+    <Shell banner={unavailable || saveFailed ? <StorageBanner /> : undefined}>
+      {route.kind !== "home" && (
+        <nav className="-mt-2 mb-2 text-center">
+          <a href="#/" className="btn-link text-sm">
+            ← {copy.myEvents}
+          </a>
+        </nav>
       )}
+      {page}
     </Shell>
   );
 }

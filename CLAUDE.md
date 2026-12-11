@@ -51,11 +51,10 @@ exposes the dev server to phones on the same network.
 - Feature 001's spec, plan, data model and contracts (draw API, share-link format, storage
   schema) are in `specs/001-secret-santa-generator/`; feature 002 (intro screen) is in
   `specs/002-intro-screen/`. Read the relevant contract before changing those modules.
-- Feature 004 (online draw, in progress on `004-online-draw`) replaces pass-and-play and the
-  per-person payload links with a group link, name claims on each person's own phone, wishlists
-  and a server-side draw (one Vercel Function `api/rpc.ts` + Upstash Redis). Its plan and
-  contracts are in `specs/004-online-draw/`; the Architecture section below still describes the
-  device-only app until 004 is implemented.
+- Feature 004 (online draw, on `004-online-draw`) replaced pass-and-play and the per-person
+  payload links with a group link, name claims on each person's own phone, wishlists and a
+  server-side draw. Its plan and contracts (RPC API, links, device storage) are in
+  `specs/004-online-draw/`. Not deployed yet: deploying needs the owner's Vercel and Upstash.
 
 ## Architecture
 
@@ -63,40 +62,52 @@ Stack: React 19, TypeScript, Vite, Tailwind CSS v4 (CSS-first: tokens and custom
 `@theme`/`@utility` in `src/styles.css`, no `tailwind.config`), Vitest (node environment).
 
 Layering, strictly one-way: `src/ui` → `src/state` → `src/domain`, `src/storage`, `src/share`.
-Everything except `src/ui` and `src/state/useEventStore.ts` is pure and unit-tested; change it
+Everything except `src/ui` and the React hooks in `src/state` (`device.tsx`, `usePolling.ts`) is pure and unit-tested; change it
 test-first.
 
-- **Routing** (`src/main.tsx`): hash-based. A `#/r/<payload>` hash renders
-  `SharedRevealPage` (a single recipient's reveal, decoded from the link); anything else renders
-  the organizer `App`. `Root` also owns the intro (feature 002): `IntroScreen` is an overlay
-  shown on every page load and from the footer's "Watch the intro again" (it stores nothing),
-  and the page under it stays mounted but `inert`, so a replay loses no state. The clip's drawn "Start the
-  game" pill is the Start button: an invisible button placed with `src/ui/introGeometry.ts`.
-- **Organizer boot** (`src/App.tsx`): `load()` from localStorage returns
-  `ok | empty | corrupt | future | unavailable`. `corrupt`/`future` show `RecoveryScreen`;
-  otherwise `EventApp` shows `SetupScreen` until a draw exists, then `RevealScreen`.
-- **State** (`src/state/reducer.ts`): one pure reducer over `AppState`
-  (`src/domain/types.ts`), which handles locks and cascades (for example editing people after
-  a draw). `useEventStore` saves after every change, reloads when another tab saves (and bumps
-  `syncTick` so open reveals close), and reports save failures.
-- **Draw** (`src/domain/draw.ts`): bipartite matching first decides feasibility exactly, then a
-  `crypto.getRandomValues` shuffle keeps the first valid assignment, with a randomised matching
-  fallback for very constrained groups. `Rng` is injectable (`makeSeededRng`) so tests are
-  deterministic; tests compare against brute force for groups up to 7.
-- **Storage** (`src/storage/`): a single versioned key `secret-santa:v1`. `SCHEMA_VERSION` and
-  `migrations` live in `schema.ts`/`storage.ts`. Changing the stored shape means bumping the
-  version and adding a migration, never silently reshaping the data.
-- **Share** (`src/share/`): the per-person payload is encoded into the URL fragment, never the
-  query string. Links on `localhost`/`file:` are flagged by `isLocalOnly`, and the UI then
-  disables Copy link and Email.
+- **Routing** (`src/main.tsx`, `src/share/links.ts`): hash-based, `parseRoute` → home (`#/`, "My
+  events"), new (`#/new`), group (`#/e/<id>`), personal (`#/p/<id>/<token>`), organizer
+  (`#/o/<id>/<token>`), old (`#/r/…`, feature 001 links) or broken. Personal and organizer links
+  are stored on the device by `TokenIntake`, then the address is replaced with `#/e/<id>`.
+  `Root` also owns the intro (feature 002): `IntroScreen` is an overlay on every page load and
+  from the footer's "Watch the intro again"; the page under it stays mounted but `inert`. The
+  clip's drawn "Start the game" pill is the Start button, placed with `src/ui/introGeometry.ts`.
+- **Screens** (`src/ui/`): `HomeScreen`, `CreateEventScreen`, `EventScreen` (tabs "Organize" /
+  "My match" when the device holds both roles), `OrganizeView`, `JoinView` (pick your name),
+  `MyMatchView` (reveal and own wishlist), `GoneScreen`, `RecoveryScreen`.
+- **Server** (`api/rpc.ts` → `server/`): one POST-only RPC endpoint, `{ action, ...params }`.
+  `server/handler.ts` parses, rate-limits (`rateLimit.ts`), authorizes by token hash, runs a pure
+  operation from `ops.ts` over one `EventDoc` (`eventDoc.ts`) and writes it back with
+  compare-and-set (up to 3 tries, then `busy`). `views.ts` is the privacy boundary: each caller
+  gets only what they may see. Stores (`server/store/`): `memoryStore` for dev, preview and
+  tests; `upstashStore` (Redis REST over fetch) in production, configured by
+  `KV_REST_API_URL`/`KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`.
+  `npm run dev`/`preview` serve the same handler at `/api/rpc` (plugin in `vite.config.ts`,
+  loading `server/devPlugin.ts` at run time so the config imports no server code).
+- **Client** (`src/net/api.ts`, `src/state/`): typed `api.call(action, params)` (network failure
+  → `offline`, `busy` retried once); `usePolling` re-reads every 15 s while visible
+  (`pollSchedule.ts`); `device.tsx` holds what this device remembers.
+- **Draw** (`src/domain/draw.ts`, run on the server): bipartite matching decides feasibility
+  exactly, then a `crypto.getRandomValues` shuffle keeps the first valid assignment, with a
+  randomised matching fallback. `Rng` is injectable (`makeSeededRng`) for deterministic tests.
+- **Device storage** (`src/storage/`): one versioned key `secret-santa:v1`, schema 3
+  `{ events: DeviceEvent[], legacy }` (tokens per event, newest first, at most 100). Migration
+  2 → 3 moves the old device-only event into `legacy` for import. Changing the stored shape
+  means bumping the version and adding a migration. Server documents have their own
+  `schemaVersion`.
 
 ## Invariants to preserve
 
 - Never show more than one participant's assignment on screen, in `document.title`, or in any
-  shared item (link, email, copied message).
+  shared item (link, copied message). Only `revealMatch` returns a match, and only the caller's
+  own; no response ever carries the pairing list, token hashes or someone else's wishlist
+  (tested in `tests/unit/server/handler.auth.test.ts`).
+- Ids and tokens travel in the request body or the URL fragment, never in a query string; the
+  server stores tokens only as SHA-256 hashes and never logs bodies.
 - All user-facing strings go in `src/copy.ts` (English).
 - Don't use `crypto.randomUUID` or other secure-context-only APIs without a fallback: the app
-  must work over plain `http://` on a LAN address (see `src/domain/ids.ts`).
+  must work over plain `http://` on a LAN address (see `src/domain/ids.ts`, `newSecret`).
 - Vite `base` is `"./"` so the build works from any sub-folder; keep asset paths relative.
-- Every destructive action (remove a person after the draw, reset the draw, start a new event)
-  asks for confirmation.
+- Every destructive action (change people or rules after the draw, reset a claim, delete the
+  event, forget it on a device) asks for confirmation; after the draw the server refuses such
+  changes with `confirm-required` until the request says `confirm: true`.
