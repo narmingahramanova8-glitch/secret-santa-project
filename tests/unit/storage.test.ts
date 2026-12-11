@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { load, migrate, migrations, PROBE_KEY, probe, save, STORAGE_KEY } from "../../src/storage/storage";
 import type { AppState } from "../../src/domain/types";
+import type { DeviceEvent, DeviceState } from "../../src/storage/schema";
 
 class MemoryStorage implements Storage {
   private map = new Map<string, string>();
@@ -53,15 +54,32 @@ const withRaw = (raw: string) => {
   return s;
 };
 const doc = (state: AppState, extra: Record<string, unknown> = {}) => JSON.stringify({ schemaVersion: 2, ...state, ...extra });
+/** A valid version-2 document now loads as the device's legacy event (contracts/device-storage.md). */
+const asLegacy = (state: AppState) => ({ kind: "ok", state: { events: [], legacy: { schemaVersion: 2, ...state } } });
+
+const ID = "AbCdEfGhIjKlMnOpQrStUv";
+const TOKEN = "zyxwvutsrqponmlkjihg_-";
+const deviceEvent = (over: Partial<DeviceEvent> = {}): DeviceEvent => ({
+  eventId: ID,
+  name: "Office Party",
+  exchangeDate: "2026-12-20",
+  organizerToken: TOKEN,
+  participantToken: null,
+  participantId: null,
+  addedAt: "2026-12-11T10:00:00Z",
+  ...over,
+});
+const device = (over: Partial<DeviceState> = {}): DeviceState => ({ events: [deviceEvent()], legacy: null, ...over });
 
 describe("load outcomes", () => {
   it("empty when nothing is saved", () => {
     expect(load(new MemoryStorage())).toEqual({ kind: "empty" });
   });
-  it("round-trips a saved state", () => {
+  it("round-trips a saved device state", () => {
     const s = new MemoryStorage();
-    expect(save(s, base())).toBe(true);
-    expect(load(s)).toEqual({ kind: "ok", state: base() });
+    expect(save(s, device())).toBe(true);
+    expect(load(s)).toEqual({ kind: "ok", state: device() });
+    expect(JSON.parse(s.getItem(STORAGE_KEY)!)).toMatchObject({ schemaVersion: 3 });
   });
   it("corrupt on bad JSON, keeping the raw text for copying", () => {
     expect(load(withRaw("{bad json"))).toEqual({ kind: "corrupt", raw: "{bad json" });
@@ -91,7 +109,7 @@ describe("load outcomes", () => {
     const s = base();
     s.event.exclusionsEnabled = false;
     s.draw!.assignments = { a: "b", b: "a", c: "d", d: "c" };
-    expect(load(withRaw(doc(s)))).toEqual({ kind: "ok", state: s });
+    expect(load(withRaw(doc(s)))).toEqual(asLegacy(s));
   });
   it("corrupt when a rule or viewed id points at nobody", () => {
     const s = base();
@@ -120,12 +138,12 @@ describe("schema version 2: sent markers", () => {
   it("migrates a version-1 document with a draw: sent starts empty", () => {
     const expected = base();
     expected.draw!.sent = [];
-    expect(load(withRaw(JSON.stringify(v1(base()))))).toEqual({ kind: "ok", state: expected });
+    expect(load(withRaw(JSON.stringify(v1(base()))))).toEqual(asLegacy(expected));
   });
   it("migrates a version-1 document without a draw", () => {
     const s = base();
     s.draw = null;
-    expect(load(withRaw(JSON.stringify(v1(s))))).toEqual({ kind: "ok", state: s });
+    expect(load(withRaw(JSON.stringify(v1(s))))).toEqual(asLegacy(s));
   });
   it("step 1 only adds draw.sent and bumps the version", () => {
     const before = v1(base());
@@ -134,10 +152,7 @@ describe("schema version 2: sent markers", () => {
     const noDraw = { ...v1(base()), draw: null };
     expect(migrations[1]!(structuredClone(noDraw) as Record<string, unknown>)).toEqual({ ...noDraw, schemaVersion: 2 });
   });
-  it("saves as version 2 under the same key", () => {
-    const s = new MemoryStorage();
-    save(s, base());
-    expect(JSON.parse(s.getItem(STORAGE_KEY)!)).toMatchObject({ schemaVersion: 2, draw: { sent: ["b"] } });
+  it("keeps the same key name", () => {
     expect(STORAGE_KEY).toBe("secret-santa:v1");
   });
   it("corrupt when draw.sent is missing or invalid", () => {
@@ -149,15 +164,53 @@ describe("schema version 2: sent markers", () => {
       expect(load(withRaw(doc(s as unknown as AppState))).kind, JSON.stringify(sent)).toBe("corrupt");
     }
   });
-  it("future for a version above 2", () => {
-    const raw = doc(base(), { schemaVersion: 3 });
+  it("future for a version above 3", () => {
+    const raw = JSON.stringify({ schemaVersion: 4, events: [], legacy: null });
     expect(load(withRaw(raw))).toEqual({ kind: "future", raw });
+  });
+});
+
+describe("schema version 3: device memory (contracts/device-storage.md)", () => {
+  it("step 2 moves the whole old document into legacy", () => {
+    const before = JSON.parse(doc(base()));
+    expect(migrations[2]!(structuredClone(before))).toEqual({ schemaVersion: 3, events: [], legacy: before });
+  });
+  it("loads a v2 event as legacy, and a v1 event through both steps", () => {
+    expect(load(withRaw(doc(base())))).toEqual(asLegacy(base()));
+  });
+  it("round-trips events and legacy together", () => {
+    const s = new MemoryStorage();
+    const state = device({ legacy: { schemaVersion: 2, ...base() } });
+    save(s, state);
+    expect(load(s)).toEqual({ kind: "ok", state });
+  });
+  it("corrupt on an invalid device event", () => {
+    const bad: Partial<DeviceEvent>[] = [
+      { eventId: "short" },
+      { organizerToken: "bad" },
+      { participantToken: TOKEN, participantId: null },
+      { participantToken: null, participantId: "p1" },
+      { exchangeDate: "20-12-2026" },
+      { name: 5 as unknown as string },
+    ];
+    for (const over of bad) {
+      const raw = JSON.stringify({ schemaVersion: 3, events: [deviceEvent(over)], legacy: null });
+      expect(load(withRaw(raw)).kind, JSON.stringify(over)).toBe("corrupt");
+    }
+  });
+  it("corrupt when the same event is remembered twice or legacy is invalid", () => {
+    expect(load(withRaw(JSON.stringify({ schemaVersion: 3, events: [deviceEvent(), deviceEvent()], legacy: null }))).kind).toBe("corrupt");
+    expect(load(withRaw(JSON.stringify({ schemaVersion: 3, events: [], legacy: { schemaVersion: 2 } }))).kind).toBe("corrupt");
+  });
+  it("accepts a participant-only device event", () => {
+    const state = device({ events: [deviceEvent({ organizerToken: null, participantToken: TOKEN, participantId: "p1" })] });
+    expect(load(withRaw(JSON.stringify({ schemaVersion: 3, ...state })))).toEqual({ kind: "ok", state });
   });
 });
 
 describe("save and probe", () => {
   it("reports a failed write instead of throwing", () => {
-    expect(save(new BrokenStorage(), base())).toBe(false);
+    expect(save(new BrokenStorage(), device())).toBe(false);
   });
   it("probe removes its key", () => {
     const s = new MemoryStorage();

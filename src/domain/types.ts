@@ -46,4 +46,7 @@ export const LIMITS = {
   participantsMin: 3,
   participantsMax: 50,
   rulesMax: 200,
+  wishTitle: 80,
+  wishUrl: 500,
+  wishItems: 20,
 } as const;

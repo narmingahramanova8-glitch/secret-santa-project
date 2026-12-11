@@ -1,5 +1,4 @@
-import type { AppState } from "../domain/types";
-import { isStoredStateV2, SCHEMA_VERSION, type StoredStateV2 } from "./schema";
+import { isStoredStateV3, SCHEMA_VERSION, type DeviceState, type StoredStateV3 } from "./schema";
 
 /** The key keeps its "v1" suffix in every schema version; the version lives in schemaVersion. */
 export const STORAGE_KEY = "secret-santa:v1";
@@ -7,7 +6,7 @@ export const PROBE_KEY = "secret-santa:probe";
 
 export type LoadResult =
   | { kind: "empty" }
-  | { kind: "ok"; state: AppState }
+  | { kind: "ok"; state: DeviceState }
   | { kind: "corrupt"; raw: string }
   | { kind: "future"; raw: string }
   | { kind: "unavailable" };
@@ -20,6 +19,8 @@ export const migrations: Record<number, (doc: Record<string, unknown>) => Record
     const next = typeof draw === "object" && draw !== null && !Array.isArray(draw) ? { ...draw, sent: [] } : draw;
     return { ...doc, schemaVersion: 2, draw: next };
   },
+  /** 2 → 3: the device-only event becomes `legacy`; online events start empty (feature 004, FR-061). */
+  2: (doc) => ({ schemaVersion: 3, events: [], legacy: doc }),
 };
 
 export function migrate(doc: Record<string, unknown>, target = SCHEMA_VERSION): Record<string, unknown> {
@@ -73,16 +74,16 @@ export function load(storage: Storage | undefined): LoadResult {
   } catch {
     return { kind: "corrupt", raw };
   }
-  if (!isStoredStateV2(migrated)) return { kind: "corrupt", raw };
+  if (!isStoredStateV3(migrated)) return { kind: "corrupt", raw };
   const { schemaVersion: _v, ...state } = migrated;
   return { kind: "ok", state };
 }
 
 /** Returns false when the write failed (quota, disabled storage). */
-export function save(storage: Storage | undefined, state: AppState): boolean {
+export function save(storage: Storage | undefined, state: DeviceState): boolean {
   try {
     if (!storage) return false;
-    const doc: StoredStateV2 = { schemaVersion: SCHEMA_VERSION, ...state };
+    const doc: StoredStateV3 = { schemaVersion: 3, ...state };
     storage.setItem(STORAGE_KEY, JSON.stringify(doc));
     return true;
   } catch {

@@ -1,5 +1,5 @@
 import { copy } from "../copy";
-import { LIMITS, type ExclusionRule, type Id, type Participant } from "./types";
+import { LIMITS, type Id } from "./types";
 
 /** Trim, collapse inner whitespace, Unicode NFC (FR-004). */
 export function normalizeName(raw: string): string {
@@ -22,56 +22,20 @@ export function validateBudget(raw: string): string | undefined {
   return raw.trim().length > LIMITS.budget ? copy.errBudgetLong : undefined;
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export function validateEmail(raw: string): string | undefined {
-  const v = raw.trim();
-  if (!v) return undefined;
-  return EMAIL_RE.test(v) ? undefined : copy.errEmail;
-}
-
-export function validateWishlist(raw: string): string | undefined {
-  return raw.trim().length > LIMITS.wishlist ? copy.errWishlistLong : undefined;
-}
-
-export interface ParticipantInput {
-  name: string;
-  email: string;
-  wishlist: string;
-}
-
-export type ParticipantErrors = Partial<Record<keyof ParticipantInput, string>>;
-
 /**
- * Validate a participant being added (editingId undefined) or edited.
- * Returns an empty object when valid.
+ * A participant name being added (editingId undefined) or renamed (001 FR-004).
+ * Returns the problem, or undefined when the name can be used.
  */
-export function validateParticipant(
-  input: ParticipantInput,
-  existing: Participant[],
-  editingId?: Id,
-): ParticipantErrors {
-  const errors: ParticipantErrors = {};
-  const name = normalizeName(input.name);
-  if (!name) errors.name = copy.errNameRequired;
-  else if ([...name].length > LIMITS.name) errors.name = copy.errNameLong;
-  else if (existing.some((p) => p.id !== editingId && nameKey(p.name) === nameKey(name)))
-    errors.name = copy.errNameTaken;
-  else if (editingId === undefined && existing.length >= LIMITS.participantsMax)
-    errors.name = copy.errTooMany;
-
-  const email = validateEmail(input.email);
-  if (email) errors.email = email;
-  const wishlist = validateWishlist(input.wishlist);
-  if (wishlist) errors.wishlist = wishlist;
-  return errors;
+export function validateParticipantName(raw: string, existing: { id: Id; name: string }[], editingId?: Id): string | undefined {
+  const name = normalizeName(raw);
+  if (!name) return copy.errNameRequired;
+  if ([...name].length > LIMITS.name) return copy.errNameLong;
+  if (existing.some((p) => p.id !== editingId && nameKey(p.name) === nameKey(name))) return copy.errNameTaken;
+  if (editingId === undefined && existing.length >= LIMITS.participantsMax) return copy.errTooMany;
+  return undefined;
 }
 
-export function cleanParticipant(input: ParticipantInput): ParticipantInput {
-  return { name: normalizeName(input.name), email: input.email.trim(), wishlist: input.wishlist.trim() };
-}
-
-export function validateRule(a: Id, b: Id, rules: ExclusionRule[]): string | undefined {
+export function validateRule(a: Id, b: Id, rules: { a: Id; b: Id }[]): string | undefined {
   if (!a || !b) return copy.errRuleBoth;
   if (a === b) return copy.errRuleSelf;
   if (rules.some((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a))) return copy.errRuleDuplicate;
@@ -105,4 +69,51 @@ export function formatDate(date: string | null): string {
   const d = parseLocalDate(date);
   if (!d) return date;
   return d.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+}
+
+// Wishlist items (feature 004, FR-020)
+
+export interface WishItemDraft {
+  title: string;
+  url?: string | null;
+}
+
+export type WishItemErrors = Partial<Record<"title" | "url", string>>;
+
+const collapse = (v: string) => v.normalize("NFC").replace(/\s+/g, " ").trim();
+
+export function cleanWishItem(item: WishItemDraft): { title: string; url: string | null } {
+  const url = (item.url ?? "").trim();
+  return { title: collapse(item.title), url: url || null };
+}
+
+function isWebLink(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return (u.protocol === "http:" || u.protocol === "https:") && u.hostname !== "";
+  } catch {
+    return false;
+  }
+}
+
+export function validateWishItem(item: WishItemDraft): WishItemErrors {
+  const { title, url } = cleanWishItem(item);
+  const errors: WishItemErrors = {};
+  if (!title) errors.title = copy.errWishTitleRequired;
+  else if ([...title].length > LIMITS.wishTitle) errors.title = copy.errWishTitleLong;
+  if (url !== null) {
+    if (url.length > LIMITS.wishUrl) errors.url = copy.errWishUrlLong;
+    else if (!/^https?:\/\//i.test(url) || !isWebLink(url)) errors.url = copy.errWishUrl;
+  }
+  return errors;
+}
+
+/** First problem in a whole wishlist, or undefined when it can be saved. */
+export function validateWishItems(items: WishItemDraft[]): string | undefined {
+  if (items.length > LIMITS.wishItems) return copy.errWishTooMany;
+  for (const item of items) {
+    const e = validateWishItem(item);
+    if (e.title || e.url) return e.title ?? e.url;
+  }
+  return undefined;
 }

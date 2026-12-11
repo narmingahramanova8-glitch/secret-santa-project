@@ -1,19 +1,24 @@
 @import "tailwindcss";
 @import "@fontsource-variable/fraunces";
 
-/* Palette tokens. Text pairs checked for WCAG AA (see README "Design tokens"). */
+@import "@fontsource-variable/fraunces/wght-italic.css";
+
 @theme {
-  --color-pine: #0a2a20;
-  --color-evergreen: #0f3d2e;
-  --color-evergreen-light: #1d5a44;
-  --color-berry: #b3261e;
-  --color-berry-dark: #8e1c16;
+  --color-paper: #fdead2;
   --color-cream: #fbf5e9;
-  --color-cream-dark: #efe3c8;
-  --color-gold: #d4a84b;
-  --color-gold-light: #e8c879;
-  --color-ink: #1d2621;
-  --color-ink-soft: #4a564f;
+  --color-field: #fffaf0;
+  --color-berry: #a32c20;
+  --color-berry-dark: #812016;
+  --color-evergreen: #0f3d2e;
+  --color-gold: #a87930;
+  --color-ink: #34271f;
+  --color-ink-soft: #625146;
+  --color-edge: #d6b993;
+  --color-field-edge: #937c67;
+  --color-cream-dark: #eeddc5;
+  --color-notice: #f3e2bd;
+  --color-gift-paper: #f8e4c9;
+  --color-intro-paper: #fdead2;
 
   --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -21,53 +26,142 @@
 
 @layer base {
   html {
-    background-color: var(--color-pine);
-    color-scheme: dark;
+    background-color: var(--color-paper);
+    color-scheme: light;
   }
   body {
     min-height: 100dvh;
     font-family: var(--font-sans);
-    color: var(--color-cream);
-    background:
-      radial-gradient(1200px 600px at 50% -10%, var(--color-evergreen-light) 0%, transparent 60%),
-      var(--color-pine);
+    font-size: 0.9375rem;
+    color: var(--color-ink);
+    background-image:
+      radial-gradient(ellipse at 20% 40%, #704c2514 0 0.5px, transparent 0.9px),
+      radial-gradient(ellipse at 70% 75%, #704c2510 0 0.55px, transparent 0.95px);
+    background-size: 5px 7px, 9px 11px;
     -webkit-font-smoothing: antialiased;
   }
   :focus-visible {
-    outline: 3px solid var(--color-gold);
-    outline-offset: 2px;
-    border-radius: 6px;
+    outline: 3px solid var(--color-evergreen);
+    outline-offset: 3px;
   }
   dialog::backdrop {
-    background: rgb(10 42 32 / 0.75);
-    backdrop-filter: blur(3px);
+    background: #29251eaa;
   }
 }
 
+@utility art {
+  @apply mx-auto block h-auto max-w-full;
+}
 @utility card {
-  @apply rounded-2xl bg-cream text-ink shadow-xl shadow-black/30;
+  @apply rounded-2xl border border-edge bg-cream text-ink;
+  box-shadow: 0 2px 0 #a8793016;
+}
+@utility panel {
+  @apply card m-auto w-[calc(100%-26px)] max-w-[22rem] rounded-[17px] p-[18px] wrap-anywhere;
+  box-shadow: 0 12px 30px #20190e50;
+}
+@utility section-title {
+  @apply font-display text-[1.5625rem]/[1.12] font-semibold tracking-tight text-berry wrap-anywhere;
 }
 @utility field-label {
-  @apply mb-1 block text-sm font-semibold text-ink;
+  @apply mb-[3px] block text-[0.8125rem] font-semibold text-ink;
 }
 @utility field {
-  @apply w-full rounded-lg border border-ink-soft/40 bg-white px-3 py-2 text-ink placeholder:text-ink-soft/70 focus:border-evergreen;
+  @apply block min-h-11 w-full min-w-0 rounded-lg border border-field-edge bg-field px-2 py-[7px] text-sm text-ink placeholder:text-ink-soft;
+}
+@utility overline {
+  @apply text-xs font-bold tracking-[.13em] text-evergreen uppercase wrap-anywhere;
+}
+@utility notice {
+  @apply rounded-xl border border-edge bg-notice px-2.5 py-2 text-center text-[0.8125rem] font-semibold text-evergreen;
 }
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  @apply relative inline-flex min-h-11 min-w-11 max-w-full cursor-pointer items-center justify-center gap-1 rounded-full border border-transparent px-3 py-1.5 text-center font-display text-[0.9375rem]/5 font-semibold text-evergreen wrap-anywhere disabled:cursor-default disabled:text-ink-soft;
+}
+@utility btn-painted {
+  @apply isolate px-[29px] py-[9px];
+  /* The transparent margins and painted caps stay at a fixed width. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    pointer-events: none;
+    border-image: var(--button-paint) 46 166 fill / 9px 35px / 0 stretch;
+    filter: brightness(var(--paint-light, 1));
+  }
+  &::after {
+    content: "›" / "";
+    flex: none;
+    font-size: 1.35em;
+    line-height: 0.7;
+  }
 }
 @utility btn-primary {
   @apply btn bg-berry text-cream hover:bg-berry-dark;
+  .storybook & {
+    @apply btn-painted bg-transparent text-cream hover:bg-transparent disabled:text-ink-soft;
+    --button-paint: url("./assets/storybook/button-red.png");
+    /* Close to the intro's own painted pill (median #cc3417): at 0.93 cream text is 5.45:1 on the
+       median paint and 4.96:1 on its lightest 10%, so AA holds; the shadow adds a margin on speckles. */
+    --paint-light: 0.93;
+    text-shadow: 0 1px 2px #5a170a;
+    &[data-tone="danger"] {
+      --paint-light: 0.86;
+    }
+    &:hover:not(:disabled) {
+      --paint-light: 0.86;
+    }
+    &:active:not(:disabled) {
+      --paint-light: 0.8;
+    }
+    &:disabled {
+      text-shadow: none;
+    }
+    &:disabled::before {
+      filter: grayscale(0.7);
+      opacity: 0.23;
+    }
+  }
 }
 @utility btn-secondary {
-  @apply btn border border-evergreen text-evergreen hover:bg-evergreen hover:text-cream;
+  @apply btn btn-painted;
+  /* btn's px-3 would otherwise win over btn-painted's padding and push the label onto the painted rim. */
+  padding: 9px 29px;
+  --button-paint: url("./assets/storybook/button-cream.png");
+  &:hover:not(:disabled) {
+    --paint-light: 0.96;
+  }
+  &:active:not(:disabled) {
+    --paint-light: 0.90;
+  }
+  &:disabled::before {
+    opacity: 0.45;
+  }
 }
-@utility btn-ghost-light {
-  @apply btn border border-cream/40 text-cream hover:bg-cream/10;
+@utility btn-stitched {
+  @apply btn border-current px-2.5 text-[0.8125rem] hover:bg-notice active:bg-cream-dark;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border: 1px dashed currentColor;
+    border-radius: inherit;
+    pointer-events: none;
+  }
 }
-@utility btn-small {
-  @apply min-h-9 px-3 py-1 text-sm;
+@utility btn-link {
+  @apply inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center px-1.5 font-display font-semibold text-evergreen underline underline-offset-4 hover:text-berry;
 }
+
+/* Root owns the intro replay control and its focus handling. */
+.storybook + footer {
+  @apply mx-auto mt-2 max-w-[30rem] px-4 pb-4;
+}
+.storybook + footer button {
+  @apply btn-link;
+}
+
 @utility error-text {
   @apply text-sm font-medium text-berry;
 }
@@ -133,4 +227,115 @@
   * {
     transition-duration: 0ms !important;
   }
+}
+
+.intro-frame {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  aspect-ratio: 9 / 16;
+  width: min(100vw, calc(100dvh * 9 / 16));
+}
+
+.intro-scene,
+.intro-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.intro-poster {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.intro-sparkles span {
+  position: absolute;
+  translate: -50% -50%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle, var(--color-cream), #ffe3a280 25%, transparent 70%);
+  opacity: 0;
+}
+
+.intro-action {
+  position: absolute;
+  z-index: 1;
+}
+
+/* Invisible button over the pill painted in the artwork, so the first intro's button shows as drawn. */
+.intro-start {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.intro-button-glow {
+  position: absolute;
+  inset: 4%;
+  border-radius: inherit;
+  box-shadow: 0 0 2.6cqw 0.55cqw #ffd58f;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro-start:focus {
+  outline: none;
+}
+.intro-start[data-keyboard="true"]:focus {
+  outline: 3px solid var(--color-evergreen);
+  outline-offset: 2px;
+}
+
+.intro-snow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .intro-scene {
+    animation: intro-fade 600ms ease-out both;
+  }
+  .intro-action {
+    animation: intro-button-arrive 400ms 400ms ease-out both;
+  }
+  .intro-action:has([data-keyboard="true"]:focus) {
+    animation: none;
+  }
+  .intro-button-glow {
+    animation: intro-glow 6s 800ms ease-in-out infinite;
+  }
+  .intro-sparkles span {
+    animation: intro-twinkle ease-in-out infinite;
+  }
+  .intro-snow {
+    animation: intro-fade 800ms 600ms ease-out both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-snow,
+  .intro-sparkles,
+  .intro-button-glow { display: none; }
+}
+
+@keyframes intro-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes intro-button-arrive {
+  from { opacity: 0; transform: translateY(10%); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes intro-twinkle {
+  0%, 25%, 75%, 100% { opacity: 0; transform: scale(0.65); }
+  48% { opacity: 0.85; transform: scale(1); }
+}
+@keyframes intro-glow {
+  50% { opacity: 0.32; }
 }

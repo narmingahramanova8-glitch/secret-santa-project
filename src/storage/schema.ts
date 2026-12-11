@@ -1,7 +1,7 @@
 import { isValidAssignment } from "../domain/draw";
 import { LIMITS, type AppState } from "../domain/types";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export interface StoredStateV2 extends AppState {
   schemaVersion: 2;
@@ -58,4 +58,55 @@ export function isStoredStateV2(doc: unknown): doc is StoredStateV2 {
   // Rules count only when they were active (the switch is locked after a draw).
   const activeRules = ev.exclusionsEnabled ? (rules as { a: string; b: string }[]) : [];
   return isValidAssignment(ids, assignments as Record<string, string>, activeRules);
+}
+
+// Version 3 (feature 004): what this device remembers about online events (contracts/device-storage.md).
+
+export interface DeviceEvent {
+  eventId: string;
+  name: string;
+  exchangeDate: string | null;
+  organizerToken: string | null;
+  participantToken: string | null;
+  participantId: string | null;
+  addedAt: string;
+}
+
+export interface DeviceState {
+  events: DeviceEvent[];
+  /** The old device-only event (schema 2), kept until imported or discarded (FR-061). */
+  legacy: StoredStateV2 | null;
+}
+
+export interface StoredStateV3 extends DeviceState {
+  schemaVersion: 3;
+}
+
+export const MAX_DEVICE_EVENTS = 100;
+const SECRET = /^[A-Za-z0-9_-]{22}$/;
+const isSecretOrNull = (v: unknown) => v === null || (typeof v === "string" && SECRET.test(v));
+
+function isDeviceEvent(e: unknown): e is DeviceEvent {
+  if (!isObj(e)) return false;
+  const claimOk =
+    (e.participantToken === null && e.participantId === null) ||
+    (typeof e.participantToken === "string" && SECRET.test(e.participantToken) && isStr(e.participantId) && e.participantId !== "");
+  return (
+    typeof e.eventId === "string" &&
+    SECRET.test(e.eventId) &&
+    isStr(e.name, LIMITS.eventName * 2) &&
+    isDate(e.exchangeDate) &&
+    isSecretOrNull(e.organizerToken) &&
+    claimOk &&
+    isStr(e.addedAt)
+  );
+}
+
+export function isStoredStateV3(doc: unknown): doc is StoredStateV3 {
+  if (!isObj(doc) || doc.schemaVersion !== 3) return false;
+  const events = doc.events;
+  if (!Array.isArray(events) || events.length > MAX_DEVICE_EVENTS || !events.every(isDeviceEvent)) return false;
+  const ids = events.map((e) => e.eventId);
+  if (new Set(ids).size !== ids.length) return false;
+  return doc.legacy === null || isStoredStateV2(doc.legacy);
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { copy } from "../../copy";
+import type { ClientErrorCode } from "../../domain/api";
 import { copyText } from "../clipboard";
 
 /** "Copied!" toast, announced politely. */
@@ -12,7 +13,7 @@ export function Toast({ message, onDone }: { message: string | null; onDone: () 
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center">
       {message && (
-        <div className="fade-in rounded-full bg-gold px-5 py-2 font-semibold text-pine shadow-lg">{message}</div>
+        <div className="fade-in rounded-full bg-notice px-5 py-2 font-semibold text-evergreen shadow-lg">{message}</div>
       )}
     </div>
   );
@@ -39,9 +40,9 @@ export function CopyFallbackDialog({ text, onClose }: { text: string | null; onC
         e.preventDefault();
         onClose();
       }}
-      className="card m-auto w-[min(92vw,32rem)] p-6"
+      className="panel max-w-[30rem]"
     >
-      <h2 id="copy-fallback-title" className="font-display text-2xl font-semibold text-evergreen">
+      <h2 id="copy-fallback-title" className="section-title">
         {copy.copyManualTitle}
       </h2>
       <p className="mt-2 text-ink-soft">{copy.copyManualBody}</p>
@@ -83,8 +84,47 @@ export function useCopy() {
 
 export function StorageBanner() {
   return (
-    <div role="status" className="bg-gold px-4 py-2 text-center text-sm font-semibold text-pine">
+    <div role="status" className="notice rounded-none">
       {copy.storageUnavailable}
+    </div>
+  );
+}
+
+/** Plain-language text for a failed call (FR-070). */
+export function errorText(error: ClientErrorCode): string {
+  switch (error) {
+    case "offline":
+      return copy.errOffline;
+    case "busy":
+      return copy.errBusy;
+    case "rate-limited":
+      return copy.errRateLimited;
+    case "invalid":
+      return copy.errInvalid;
+    case "not-allowed":
+    case "forbidden":
+    case "taken":
+    case "confirm-required":
+    case "impossible":
+    case "not-found":
+      return copy.errNotAllowed;
+    default:
+      return copy.errServer;
+  }
+}
+
+/** A failed call (`error`) or a ready-made message, with an optional Retry. */
+export function ErrorNotice({ error, message, onRetry }: { error?: ClientErrorCode | null; message?: string | null; onRetry?: () => void }) {
+  const text = message ?? (error ? errorText(error) : null);
+  if (!text) return null;
+  return (
+    <div role="alert" className="notice flex flex-wrap items-center justify-between gap-2">
+      <span>{text}</span>
+      {onRetry && (
+        <button type="button" className="btn-stitched" onClick={onRetry}>
+          {copy.retry}
+        </button>
+      )}
     </div>
   );
 }
