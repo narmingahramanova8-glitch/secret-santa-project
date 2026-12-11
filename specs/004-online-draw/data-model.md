@@ -13,7 +13,7 @@ Stored as JSON at key `ss:event:<eventId>`, with Redis expiry set to `expiresAt`
 | `expiresAt` | ISO timestamp | Exchange date + 30 days (23:59:59 UTC+14), else createdAt + 60 days. Recomputed when the date changes. |
 | `organizerHash` | hex SHA-256 | Hash of the organizer token. |
 | `details` | `{ name, exchangeDate, budget, exclusionsEnabled }` | 001 FR-001 rules: name 1–60, date `YYYY-MM-DD` or null, budget ≤ 20. |
-| `participants` | `Participant[]` | 3–50 to draw; unique by `nameKey` (001 FR-004). Order kept as entered. |
+| `participants` | `Participant[]` | 3–50 at creation and to draw; after the draw a removal that would leave fewer than 3 is refused (`not-allowed`, `too-few`); unique by `nameKey` (001 FR-004). Order kept as entered. |
 | `exclusions` | `{ id, a, b }[]` | Two-way, no self pairs or duplicates, ≤ 200 (001 FR-008–FR-010). |
 | `status` | `"joining" \| "drawn"` | See transitions. |
 | `draw` | `{ assignments: Record<Id, Id>, drawnAt, round } \| null` | Present iff `status = "drawn"`. `round` starts at 1 and increments on every redraw. |

@@ -24,6 +24,9 @@ npm run dev -- --host
 when the server restarts. Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or the
 `KV_REST_API_*` pair) in `.env.local` to use a real database instead.
 
+Local LAN testing runs over plain `http://`; that is for development only, and the deployed app
+is served over HTTPS by Vercel (constitution III).
+
 Note: links copied from `localhost` cannot be opened on other phones; open the app on the
 computer through its LAN address (the "Network" URL Vite prints) before sharing.
 

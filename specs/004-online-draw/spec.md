@@ -294,7 +294,9 @@ all personal links show "This event no longer exists".
   A device MUST receive only the match of the participant it has claimed.
 - **FR-033**: A participant's page MUST show the match only after a deliberate "Reveal my match"
   action, and MUST offer Hide, which leaves nothing about the match on screen. The match MUST
-  NOT appear in the page title, in a notification or in any link.
+  NOT appear in the page title, in a notification or in any link. On the participant's own
+  device, this deliberate press is the confirmation step constitution Principle I requires; the
+  "Are you [Name]?" confirmation happens once, when claiming (FR-011).
 - **FR-034**: The system MUST record when each participant first reveals their match and show
   this in the organizer view as "seen", without the pairing.
 - **FR-035**: After the draw, the organizer view MUST offer a ready message announcing the draw,
