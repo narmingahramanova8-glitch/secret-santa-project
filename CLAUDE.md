@@ -48,8 +48,8 @@ exposes the dev server to phones on the same network.
 - Done means: build has no warnings, all tests pass, and the story's acceptance scenarios were
   walked through once with proof (a screenshot or test output).
 - Feature 001's spec, plan, data model and contracts (draw API, share-link format, storage
-  schema) are in `specs/001-secret-santa-generator/`. Read the relevant contract before changing
-  those modules.
+  schema) are in `specs/001-secret-santa-generator/`; feature 002 (intro screen) is in
+  `specs/002-intro-screen/`. Read the relevant contract before changing those modules.
 
 ## Architecture
 
@@ -62,7 +62,10 @@ test-first.
 
 - **Routing** (`src/main.tsx`): hash-based. A `#/r/<payload>` hash renders
   `SharedRevealPage` (a single recipient's reveal, decoded from the link); anything else renders
-  the organizer `App`.
+  the organizer `App`. `Root` also owns the intro (feature 002): `IntroScreen` is an overlay
+  shown on every page load and from the footer's "Watch the intro again" (it stores nothing),
+  and the page under it stays mounted but `inert`, so a replay loses no state. The clip's drawn "Start the
+  game" pill is the Start button: an invisible button placed with `src/ui/introGeometry.ts`.
 - **Organizer boot** (`src/App.tsx`): `load()` from localStorage returns
   `ok | empty | corrupt | future | unavailable`. `corrupt`/`future` show `RecoveryScreen`;
   otherwise `EventApp` shows `SetupScreen` until a draw exists, then `RevealScreen`.

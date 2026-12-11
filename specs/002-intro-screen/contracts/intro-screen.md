@@ -4,7 +4,7 @@ Component: `src/ui/IntroScreen.tsx`, rendered by `Root` in `src/main.tsx`.
 
 ```ts
 interface IntroScreenProps {
-  onStart: () => void;           // Root marks the intro seen and closes it
+  onStart: () => void;           // Root closes the intro; nothing is stored
 }
 ```
 
@@ -12,8 +12,7 @@ interface IntroScreenProps {
 
 | Situation | Intro |
 |---|---|
-| Any page load (organizer app or `#/r/<payload>`) and `hasSeenIntro` is false | open over the page |
-| Marker is `"seen"` | not shown |
+| Any page load or refresh (organizer app or `#/r/<payload>`) | open over the page |
 | "Watch the intro again" pressed | open |
 | Hash changes while open (for example a secret link opened in the same tab) | stays open; the page below updates |
 
@@ -27,8 +26,9 @@ The page below is always rendered (organizer app, recovery screen, or secret-lin
 - Inside the frame, bottom to top: still `<img>` (`alt=""`), `<video>` (`aria-hidden`, fades in on
   `playing`), hotspot `<button>`.
 - Hotspot rectangle from `introGeometry.ts`, in % of the frame: left 17.6, top 83.2, width 63.7,
-  height 10.0; rounded to a pill; transparent; on `:focus-visible` a 3 px evergreen outline with
-  2 px offset (visible on both cream and red).
+  height 10.0; rounded to a pill; transparent. No outline on open or on touch; after any key
+  press (`data-keyboard="true"`), `:focus-visible` shows a 3 px evergreen outline with 2 px
+  offset (visible on both cream and red).
 - No other visible text. An sr-only `<h1>` holds the app name.
 
 ## Accessibility
@@ -37,7 +37,7 @@ The page below is always rendered (organizer app, recovery screen, or secret-lin
 |---|---|
 | Overlay | `role="dialog"`, `aria-modal="true"`, `aria-labelledby` → sr-only heading |
 | Start | native `<button type="button">`, accessible name `copy.introStart` ("Start the game") |
-| Focus | moves to Start when the overlay opens; returns to the replay link after a replay |
+| Focus | moves to Start when the overlay opens (no visible ring until a key is pressed); returns to the replay link after a replay |
 | Escape | ignored (no Skip) |
 | Media | `<img alt="">` and `<video aria-hidden="true">`: decoration |
 
@@ -48,7 +48,6 @@ The page below is always rendered (organizer app, recovery screen, or secret-lin
 | `prefers-reduced-motion: reduce` | no `<video>` element; still only |
 | Video blocked, slow or failing | still stays; hotspot works |
 | Still fails to load and video not playing | visible `btn-primary` "Start the game" near the bottom replaces the hotspot |
-| localStorage blocked | intro shows on each visit; Start always closes it |
 
 ## Footer link
 

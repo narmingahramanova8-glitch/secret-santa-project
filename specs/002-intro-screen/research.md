@@ -5,9 +5,12 @@ reasoning, and the alternatives that were rejected.
 
 ## R1. Where the "intro seen" marker lives
 
-- **Decision**: a separate localStorage key `secret-santa:intro:v1` with the value `"seen"`,
-  read and written by a new pure module `src/storage/intro.ts`. Any other value, or no value,
-  means "not seen".
+**Superseded 2026-12-10**: the intro now shows on every page load, so nothing is remembered and
+no key is used. The original decision is kept below for the record.
+
+- **Original decision**: a separate localStorage key `secret-santa:intro:v1` with the value
+  `"seen"`, read and written by a pure module `src/storage/intro.ts`. Any other value, or no
+  value, meant "not seen".
 - **Rationale**: the marker has to outlive "Start new event" and "Start fresh" (FR-008), be
   writable on secret-link pages that never touch the organizer's event, and work while the
   event document is corrupt or from a newer version. Keeping the `secret-santa:` namespace and a
@@ -21,7 +24,7 @@ reasoning, and the alternatives that were rejected.
 ## R2. How the video and still ship
 
 - **Decision**: copy the clip unchanged to `src/assets/intro.mp4`, export its first frame to
-  `src/assets/intro-poster.jpg` (540×960, JPEG quality about 80), and `import` both in
+  `src/assets/intro-poster.jpg` (540×960, JPEG quality 0.5, about 110 KB; 0.8 gave 200 KB with no visible gain), and `import` both in
   `IntroScreen.tsx`. Vite fingerprints them into `dist/assets/` and, with `base: "./"`, emits
   relative URLs, so the build works from any folder and over a LAN address.
 - **Rationale**: no external host (FR-014); hashed names cache well; `vite/client` types already
@@ -53,7 +56,7 @@ reasoning, and the alternatives that were rejected.
 - **Decision**: the still `<img>` is always rendered as the bottom layer. The `<video muted
   playsInline loop autoPlay preload="auto" aria-hidden>` sits on top with `opacity: 0` and fades
   in on its `playing` event. Under reduced motion the `<video>` is not rendered at all.
-- **Rationale**: the still (about 60–90 KB) paints with the page, so the drawn button is visible
+- **Rationale**: the still (about 110 KB) paints with the page, so the drawn button is visible
   immediately (FR-003a, SC-001). Muted plus `playsInline` is what mobile Safari and Chrome
   require for autoplay. If autoplay is blocked, the `playing` event never fires and the still
   simply stays.
@@ -81,7 +84,7 @@ reasoning, and the alternatives that were rejected.
 
 - **Decision**: read `matchMedia("(prefers-reduced-motion: reduce)")` once when the intro opens.
   Focus moves to the Start button on open. On close, focus returns to the "Watch the intro
-  again" link if that opened it; on first visit it is left to the page. Escape does nothing
+  again" link if that opened it; after the page-load intro it is left to the page. Escape does nothing
   (FR-005: no Skip).
 - **Rationale**: matches the existing reveal card's reduced-motion handling and the dialog focus
   pattern; Escape-to-close would be a hidden Skip.
@@ -93,8 +96,6 @@ reasoning, and the alternatives that were rejected.
 - **Decision**: if the still fails to load (`<img onError>`) and the video is not playing, the
   overlay shows a visible `btn-primary` "Start the game" button centred near the bottom on the
   cream background, in place of the invisible hotspot. A video `error` event just leaves the
-  still in place. If localStorage is blocked, `hasSeenIntro` returns `false` and `markIntroSeen`
-  swallows the error, so the intro shows on each visit but Start always works.
-- **Rationale**: FR-012 and the spec's storage edge case; no error text is ever shown.
-- **Alternatives**: an error message (the spec forbids it); hiding the intro when storage is
-  blocked (the user would never see it at all).
+  still in place. The intro does not use storage, so blocked storage cannot affect it.
+- **Rationale**: FR-012; no error text is ever shown.
+- **Alternatives**: an error message (the spec forbids it).

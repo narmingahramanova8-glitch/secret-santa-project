@@ -14,6 +14,8 @@
   --color-gold-light: #e8c879;
   --color-ink: #1d2621;
   --color-ink-soft: #4a564f;
+  /* The intro clip's own paper colour, so the letterbox blends in (feature 002). */
+  --color-intro-paper: #fdead2;
 
   --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -52,6 +54,18 @@
 }
 @utility field {
   @apply w-full rounded-lg border border-ink-soft/40 bg-white px-3 py-2 text-ink placeholder:text-ink-soft/70 focus:border-evergreen;
+}
+/* Invisible button laid over the drawn "Start the game" pill in the intro clip. */
+@utility intro-hotspot {
+  @apply absolute cursor-pointer rounded-full bg-transparent;
+  /* No ring on open or on touch; it appears once the keyboard is used (data-keyboard). */
+  &:focus-visible {
+    outline: none;
+  }
+  &[data-keyboard="true"]:focus-visible {
+    outline: 3px solid var(--color-evergreen);
+    outline-offset: 2px;
+  }
 }
 @utility btn {
   @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;

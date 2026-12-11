@@ -133,4 +133,8 @@ export const copy = {
   sharedBroken: "This link looks broken. Ask your organizer for a new one.",
   sharedNewer: "This link was made by a newer version of the app. Ask your organizer for a new one.",
   openOrganizerApp: "Organize your own Secret Santa",
+
+  // Intro screen (feature 002)
+  introStart: "Start the game",
+  introReplay: "Watch the intro again",
 } as const;
