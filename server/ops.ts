@@ -6,7 +6,8 @@ import { newId } from "../src/domain/ids.js";
 import type { Rng } from "../src/domain/random.js";
 import { LIMITS } from "../src/domain/types.js";
 import { cleanWishItem, normalizeName, validateBudget, validateEventName, validateParticipantName, validateWishItems } from "../src/domain/validation.js";
-import { expiryFor, type EventDoc, type ServerParticipant } from "./eventDoc.js";
+import { sameHash } from "./secrets.js";
+import { expiryFor, isHeld, type EventDoc, type ServerParticipant } from "./eventDoc.js";
 
 export interface Ctx {
   /** ISO time of this request. */
@@ -63,6 +64,22 @@ export function cleanRules(raw: unknown, ids: Set<string>): { id: string; a: str
   return rules;
 }
 
+const newParticipant = (name: string): ServerParticipant => ({
+  id: newId(),
+  name,
+  accountId: null,
+  claimHash: null,
+  inviteHash: null,
+  claimedAt: null,
+  wishlist: [],
+  seenAt: null,
+});
+
+const withParticipant = (doc: EventDoc, id: string, change: Partial<ServerParticipant>): EventDoc => ({
+  ...doc,
+  participants: doc.participants.map((p) => (p.id === id ? { ...p, ...change } : p)),
+});
+
 const isFail = (v: unknown): v is Fail => typeof v === "object" && v !== null && (v as Fail).ok === false;
 
 // ── Draw helper ─────────────────────────────────────────────────────────────
@@ -88,7 +105,7 @@ const needsConfirm = (doc: EventDoc, confirm: unknown) => doc.status === "drawn"
 // ── Create ──────────────────────────────────────────────────────────────────
 
 export function createEvent(
-  p: { eventId: string; organizerHash: string; details: unknown; names: unknown; exclusions: unknown },
+  p: { eventId: string; ownerId: string; details: unknown; names: unknown; exclusions: unknown },
   ctx: Ctx,
 ): EventDoc | Fail {
   const details = cleanDetails(p.details);
@@ -100,7 +117,7 @@ export function createEvent(
   for (const raw of p.names) {
     const name = cleanName(raw, participants);
     if (isFail(name)) return name;
-    participants.push({ id: newId(), name, claimHash: null, claimedAt: null, wishlist: [], seenAt: null });
+    participants.push(newParticipant(name));
   }
   if (!Array.isArray(p.exclusions)) return fail("invalid");
   const byId = p.exclusions.map((r: unknown) => {
@@ -113,12 +130,13 @@ export function createEvent(
   const rules = cleanRules(byId, new Set(participants.map((x) => x.id)));
   if (isFail(rules)) return rules;
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     rev: 1,
     id: p.eventId,
     createdAt: ctx.now,
     expiresAt: expiryFor(details.exchangeDate, ctx.now),
-    organizerHash: p.organizerHash,
+    ownerId: p.ownerId,
+    organizerHash: null,
     details,
     participants,
     exclusions: rules,
@@ -129,38 +147,70 @@ export function createEvent(
 
 // ── Joining ─────────────────────────────────────────────────────────────────
 
-export function claim(doc: EventDoc, participantId: unknown, tokenHash: string, ctx: Ctx): Done<{ participantId: string }> | Fail {
+const heldBy = (doc: EventDoc, accountId: string) => doc.participants.find((p) => p.accountId === accountId);
+
+export function claim(doc: EventDoc, participantId: unknown, accountId: string, ctx: Ctx): Done<{ participantId: string }> | Fail {
   const target = doc.participants.find((x) => x.id === participantId);
   if (!target) return fail("invalid");
   const result = () => ({ participantId: target.id });
-  if (target.claimHash === tokenHash) return unchanged(result); // a retry of a claim that already worked
-  if (target.claimHash !== null) return fail("taken");
+  if (target.accountId === accountId) return unchanged(result); // a retry of a claim that already worked
+  if (heldBy(doc, accountId)) return fail("not-allowed", { reason: "has-name" }); // one name per account (FR-030)
+  if (isHeld(target)) return fail("taken");
   if (doc.status === "drawn") return fail("not-allowed", { reason: "drawn" });
-  // One device holds one name per event: a token already used elsewhere cannot take a second name.
-  if (doc.participants.some((x) => x.claimHash === tokenHash)) return fail("invalid");
-  return changed(
-    { ...doc, participants: doc.participants.map((x) => (x.id === target.id ? { ...x, claimHash: tokenHash, claimedAt: ctx.now } : x)) },
-    result,
-  );
+  return changed(withParticipant(doc, target.id, { accountId, claimedAt: ctx.now }), result);
 }
 
-/** Before the draw the name becomes free; after it, the name moves to a new token (FR-015). */
-export function resetClaim(doc: EventDoc, participantId: unknown, newTokenHash: string | null, ctx: Ctx): Done<{ rev: number }> | Fail {
+/** Nobody holds the name any more, and what its holder wrote is gone (FR-031). The match stays. */
+const LET_GO = { accountId: null, claimHash: null, claimedAt: null, wishlist: [], seenAt: null } satisfies Partial<ServerParticipant>;
+
+/** Before the draw the name becomes free. After it, it waits for whoever opens the new invite (FR-032, FR-033). */
+export function resetClaim(doc: EventDoc, participantId: unknown, inviteHash: string | null): Done<{ rev: number }> | Fail {
   const target = doc.participants.find((x) => x.id === participantId);
   if (!target) return fail("invalid");
-  if (doc.status === "drawn" && newTokenHash === null) return fail("invalid", { newToken: "required" });
-  const claimHash = doc.status === "drawn" ? newTokenHash : null;
-  if (claimHash !== null && doc.participants.some((x) => x.claimHash === claimHash)) return fail("invalid");
-  if (target.claimHash === claimHash) return unchanged(revOnly);
-  return changed(
-    {
-      ...doc,
-      participants: doc.participants.map((x) =>
-        x.id === target.id ? { ...x, claimHash, claimedAt: claimHash ? ctx.now : null } : x,
-      ),
-    },
-    revOnly,
-  );
+  if (doc.status !== "drawn") return isHeld(target) ? changed(withParticipant(doc, target.id, LET_GO), revOnly) : unchanged(revOnly);
+  if (inviteHash === null) return fail("invalid", { inviteToken: "required" });
+  if (target.inviteHash === inviteHash) return unchanged(revOnly); // a retry
+  if (doc.participants.some((x) => x.inviteHash === inviteHash)) return fail("invalid");
+  return changed(withParticipant(doc, target.id, { ...LET_GO, inviteHash }), revOnly);
+}
+
+/** The name behind an invite, before it is accepted. */
+export function getInvite(doc: EventDoc, inviteHash: string, accountId: string): Done<{ name: string; eventName: string }> | Fail {
+  if (heldBy(doc, accountId)) return fail("not-allowed", { reason: "has-name" });
+  const target = doc.participants.find((x) => x.inviteHash === inviteHash);
+  if (!target) return fail("forbidden");
+  return unchanged(() => ({ name: target.name, eventName: doc.details.name }));
+}
+
+export function acceptInvite(doc: EventDoc, inviteHash: string, accountId: string, ctx: Ctx): Done<{ participantId: string }> | Fail {
+  const target = doc.participants.find((x) => x.inviteHash === inviteHash);
+  const mine = heldBy(doc, accountId);
+  if (mine) {
+    // An invite that is used up, opened by someone with a name: most likely theirs, sent twice.
+    return target ? fail("not-allowed", { reason: "has-name" }) : unchanged(() => ({ participantId: mine.id }));
+  }
+  if (!target) return fail("forbidden");
+  return changed(withParticipant(doc, target.id, { accountId, inviteHash: null, claimedAt: ctx.now }), () => ({ participantId: target.id }));
+}
+
+/** Move a feature 004 role from a token to an account, once (US6). Repeating it is safe. */
+export function adopt(doc: EventDoc, accountId: string, role: "organizer" | "participant", tokenHash: string): Done<null> | Fail {
+  if (role === "organizer") {
+    if (doc.ownerId === accountId) return unchanged(() => null);
+    if (!sameHash(tokenHash, doc.organizerHash)) return fail("forbidden");
+    return changed({ ...doc, ownerId: accountId, organizerHash: null }, () => null);
+  }
+  const target = doc.participants.find((x) => sameHash(tokenHash, x.claimHash));
+  const mine = heldBy(doc, accountId);
+  if (mine) return target ? fail("not-allowed", { reason: "has-name" }) : unchanged(() => null);
+  if (!target) return fail("forbidden");
+  return changed(withParticipant(doc, target.id, { accountId, claimHash: null }), () => null);
+}
+
+/** The account is being deleted: its name becomes free, or waits for an invite after the draw (FR-043). */
+export function releaseAccount(doc: EventDoc, accountId: string): Done<null> {
+  const mine = heldBy(doc, accountId);
+  return mine ? changed(withParticipant(doc, mine.id, LET_GO), () => null) : unchanged(() => null);
 }
 
 // ── Wishlist ────────────────────────────────────────────────────────────────
@@ -180,8 +230,7 @@ export function saveWishlist(doc: EventDoc, me: ServerParticipant, raw: unknown)
     used.add(id);
     return { id, title, url };
   });
-  const next = { ...doc, participants: doc.participants.map((x) => (x.id === me.id ? { ...x, wishlist } : x)) };
-  return changed(next, (saved) => ({ wishlist: saved.participants.find((x) => x.id === me.id)!.wishlist }));
+  return changed(withParticipant(doc, me.id, { wishlist }), (saved) => ({ wishlist: saved.participants.find((x) => x.id === me.id)!.wishlist }));
 }
 
 // ── Draw and reveal ─────────────────────────────────────────────────────────
@@ -191,7 +240,7 @@ export function draw(doc: EventDoc, ctx: Ctx): Done<{ rev: number; round: number
   const n = doc.participants.length;
   if (n < LIMITS.participantsMin) return fail("not-allowed", { reason: "too-few" });
   if (n > LIMITS.participantsMax) return fail("not-allowed", { reason: "too-many" });
-  if (doc.participants.some((p) => p.claimHash === null)) return fail("not-allowed", { reason: "names-free" });
+  if (!doc.participants.every(isHeld)) return fail("not-allowed", { reason: "names-free" });
   const next = withDraw(doc, ctx, 1);
   if (isFail(next)) return next;
   return changed(next, (saved) => ({ rev: saved.rev, round: saved.draw!.round }));
@@ -201,7 +250,7 @@ export function draw(doc: EventDoc, ctx: Ctx): Done<{ rev: number; round: number
 export function reveal(doc: EventDoc, me: ServerParticipant, ctx: Ctx): Done<null> | Fail {
   if (doc.status !== "drawn") return fail("not-allowed", { reason: "not-drawn" });
   if (me.seenAt !== null) return unchanged(() => null);
-  return changed({ ...doc, participants: doc.participants.map((x) => (x.id === me.id ? { ...x, seenAt: ctx.now } : x)) }, () => null);
+  return changed(withParticipant(doc, me.id, { seenAt: ctx.now }), () => null);
 }
 
 // ── Organizer management ────────────────────────────────────────────────────
@@ -219,17 +268,18 @@ export function addParticipant(doc: EventDoc, rawName: unknown, confirm: unknown
   const name = cleanName(rawName, doc.participants);
   if (isFail(name)) return name;
   if (needsConfirm(doc, confirm)) return fail("confirm-required");
-  const id = newId();
-  const participants = [...doc.participants.map((p) => ({ ...p, seenAt: null })), { id, name, claimHash: null, claimedAt: null, wishlist: [], seenAt: null }];
-  // Adding someone cancels the draw: they join first, then the organizer draws again (FR-041).
-  return changed({ ...doc, participants, status: "joining", draw: null }, (saved) => ({ rev: saved.rev, participantId: id }));
+  const added = newParticipant(name);
+  // Adding someone cancels the draw: they join first, then the organizer draws again (004 FR-041). A name
+  // that waited for an invite is simply free now, and the invite is over (005 FR-037).
+  const participants = [...doc.participants.map((p) => ({ ...p, seenAt: null, inviteHash: null })), added];
+  return changed({ ...doc, participants, status: "joining", draw: null }, (saved) => ({ rev: saved.rev, participantId: added.id }));
 }
 
 export function renameParticipant(doc: EventDoc, participantId: unknown, rawName: unknown): Done<{ rev: number }> | Fail {
   if (!doc.participants.some((p) => p.id === participantId)) return fail("invalid");
   const name = cleanName(rawName, doc.participants, participantId as string);
   if (isFail(name)) return name;
-  return changed({ ...doc, participants: doc.participants.map((p) => (p.id === participantId ? { ...p, name } : p)) }, revOnly);
+  return changed(withParticipant(doc, participantId as string, { name }), revOnly);
 }
 
 export function removeParticipant(doc: EventDoc, participantId: unknown, confirm: unknown, ctx: Ctx): Done<{ rev: number }> | Fail {

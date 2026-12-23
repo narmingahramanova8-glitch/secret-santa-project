@@ -117,3 +117,23 @@ export function validateWishItems(items: WishItemDraft[]): string | undefined {
   }
   return undefined;
 }
+
+// Signing in (feature 005)
+
+/** One address, one account: surrounding spaces and capitals do not matter (FR-011). */
+export const normalizeEmail = (raw: string): string => raw.trim().toLowerCase();
+
+/** One plain address. Nothing that could be read as a second address or a mail header. */
+const EMAIL_RE = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]*[a-z0-9]$/;
+
+export function validateEmail(raw: string): string | undefined {
+  const email = normalizeEmail(raw);
+  if (!email) return copy.errEmailRequired;
+  return email.length > 254 || !EMAIL_RE.test(email) ? copy.errEmail : undefined;
+}
+
+/** The 6 digits of a code as typed or pasted, such as "123 456", or null (FR-005). */
+export function cleanCode(raw: string): string | null {
+  const code = raw.replace(/[\s-]/g, "");
+  return /^\d{6}$/.test(code) ? code : null;
+}

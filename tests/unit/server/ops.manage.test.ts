@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { claimAll, created, EVENT, harness, ORG, tok } from "./harness";
 
-const org = (h: ReturnType<typeof harness>) => h.call({ action: "getOrganizer", eventId: EVENT, organizerToken: ORG });
-const act = (h: ReturnType<typeof harness>, body: Record<string, unknown>) => h.call({ eventId: EVENT, organizerToken: ORG, ...body });
+const org = (h: ReturnType<typeof harness>) => h.call({ action: "getOrganizer", eventId: EVENT, as: ORG });
+const act = (h: ReturnType<typeof harness>, body: Record<string, unknown>) => h.call({ eventId: EVENT, as: ORG, ...body });
 
 describe("organizer management (US5, FR-040–FR-042)", () => {
   it("updates details without touching the draw, and recomputes the expiry", async () => {
@@ -26,7 +26,7 @@ describe("organizer management (US5, FR-040–FR-042)", () => {
     await act(h, { action: "draw" });
     expect((await act(h, { action: "renameParticipant", participantId: ids[0], name: "Anna" })).body.ok).toBe(true);
     expect((await act(h, { action: "renameParticipant", participantId: ids[0], name: "ben" })).body.error).toBe("invalid");
-    expect((await h.call({ action: "getMe", eventId: EVENT, token: tok(1) })).body.me.name).toBe("Anna");
+    expect((await h.call({ action: "getMe", eventId: EVENT, as: tok(1) })).body.me.name).toBe("Anna");
     expect((await org(h)).body.round).toBe(1);
   });
 
@@ -50,20 +50,20 @@ describe("organizer management (US5, FR-040–FR-042)", () => {
     const { ids } = await created(h);
     await claimAll(h, ids);
     await act(h, { action: "draw" });
-    await h.call({ action: "revealMatch", eventId: EVENT, token: tok(1) });
+    await h.call({ action: "revealMatch", eventId: EVENT, as: tok(1) });
 
     const removed = await act(h, { action: "removeParticipant", participantId: ids[3], confirm: true });
     expect(removed.body.ok).toBe(true);
     let v = await org(h);
     expect(v.body).toMatchObject({ status: "drawn", round: 2 });
     expect(v.body.participants.map((p: { seen: boolean }) => p.seen)).toEqual([false, false, false]);
-    expect((await h.call({ action: "getMe", eventId: EVENT, token: tok(4) })).status).toBe(403);
+    expect((await h.call({ action: "getMe", eventId: EVENT, as: tok(4) })).status).toBe(403);
 
     const added = await act(h, { action: "addParticipant", name: "Eve", confirm: true });
     expect(added.body.ok).toBe(true);
     v = await org(h);
     expect(v.body).toMatchObject({ status: "joining", round: null, canDraw: false, freeCount: 1 });
-    expect((await h.call({ action: "claim", eventId: EVENT, participantId: added.body.participantId, token: tok(5) })).body.ok).toBe(true);
+    expect((await h.call({ action: "claim", eventId: EVENT, participantId: added.body.participantId, as: tok(5) })).body.ok).toBe(true);
     expect((await act(h, { action: "draw" })).body).toMatchObject({ ok: true, round: 1 });
   });
 

@@ -15,6 +15,10 @@ const INCR_SCRIPT = `local n = redis.call('INCR', KEYS[1])
 if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
 return n`;
 
+/** Only while the counter exists: a bare DECR would leave a new one that never expires. */
+const DECR_SCRIPT = `if redis.call('EXISTS', KEYS[1]) == 1 then redis.call('DECR', KEYS[1]) end
+return 1`;
+
 type FetchFn = (url: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 export function createUpstashStore({ url, token, fetchFn = fetch }: { url: string; token: string; fetchFn?: FetchFn }): Store {
@@ -34,6 +38,11 @@ export function createUpstashStore({ url, token, fetchFn = fetch }: { url: strin
       const v = await run(["GET", key]);
       return typeof v === "string" ? v : null;
     },
+    async getMany(keys) {
+      if (!keys.length) return [];
+      const values = (await run(["MGET", ...keys])) as unknown[];
+      return keys.map((_, i) => (typeof values[i] === "string" ? values[i] : null));
+    },
     async createIfAbsent(key, value, expireAtSec) {
       return (await run(["SET", key, value, "NX", "EXAT", expireAtSec])) === "OK";
     },
@@ -46,6 +55,9 @@ export function createUpstashStore({ url, token, fetchFn = fetch }: { url: strin
     },
     async incrWindow(key, windowSeconds) {
       return Number(await run(["EVAL", INCR_SCRIPT, 1, key, windowSeconds]));
+    },
+    async decrWindow(key) {
+      await run(["EVAL", DECR_SCRIPT, 1, key]);
     },
   };
 }

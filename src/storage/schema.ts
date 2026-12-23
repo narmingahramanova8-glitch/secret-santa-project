@@ -1,7 +1,7 @@
 import { isValidAssignment } from "../domain/draw";
 import { LIMITS, type AppState } from "../domain/types";
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export interface StoredStateV2 extends AppState {
   schemaVersion: 2;
@@ -60,7 +60,8 @@ export function isStoredStateV2(doc: unknown): doc is StoredStateV2 {
   return isValidAssignment(ids, assignments as Record<string, string>, activeRules);
 }
 
-// Version 3 (feature 004): what this device remembers about online events (contracts/device-storage.md).
+// Version 4 (feature 005): roles left from feature 004, and the sign-in code step
+// (specs/005-user-accounts/contracts/device-storage.md). The session itself is an HttpOnly cookie.
 
 export interface DeviceEvent {
   eventId: string;
@@ -72,14 +73,22 @@ export interface DeviceEvent {
   addedAt: string;
 }
 
+/** A code was sent to this address; kept so the code step survives a reload (FR-004). */
+export interface PendingSignIn {
+  email: string;
+  requestedAt: string;
+}
+
 export interface DeviceState {
+  /** Access left from feature 004, until it has moved to an account. Nothing new is added. */
   events: DeviceEvent[];
   /** The old device-only event (schema 2), kept until imported or discarded (FR-061). */
   legacy: StoredStateV2 | null;
+  signIn: PendingSignIn | null;
 }
 
-export interface StoredStateV3 extends DeviceState {
-  schemaVersion: 3;
+export interface StoredStateV4 extends DeviceState {
+  schemaVersion: 4;
 }
 
 export const MAX_DEVICE_EVENTS = 100;
@@ -102,8 +111,11 @@ function isDeviceEvent(e: unknown): e is DeviceEvent {
   );
 }
 
-export function isStoredStateV3(doc: unknown): doc is StoredStateV3 {
-  if (!isObj(doc) || doc.schemaVersion !== 3) return false;
+const isPendingSignIn = (v: unknown): v is PendingSignIn => isObj(v) && isStr(v.email, 254) && isStr(v.requestedAt);
+
+export function isStoredStateV4(doc: unknown): doc is StoredStateV4 {
+  if (!isObj(doc) || doc.schemaVersion !== 4) return false;
+  if (doc.signIn !== null && !isPendingSignIn(doc.signIn)) return false;
   const events = doc.events;
   if (!Array.isArray(events) || events.length > MAX_DEVICE_EVENTS || !events.every(isDeviceEvent)) return false;
   const ids = events.map((e) => e.eventId);

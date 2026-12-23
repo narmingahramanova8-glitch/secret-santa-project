@@ -31,7 +31,7 @@ export function RevealCard({ giver, recipient, budget, exchangeDate, wishlist, h
         <div className="flip-face flip-back card overflow-hidden">
           <div className="border-b border-dashed border-gold bg-gift-paper px-3 pt-3 pb-4 text-center">
             <img src={bunny} alt="" width={140} height={140} className="art mb-0.5" />
-            <p className="overline">{giver}</p>
+            <p className="eyebrow">{giver}</p>
             <p className="mt-1 font-display text-lg/[1.35] italic">{copy.youAreSantaFor}</p>
             <h2 ref={headingRef} id="reveal-heading" tabIndex={-1} className="mt-1 font-display text-[clamp(2.5rem,12vw,3.3125rem)]/none font-semibold wrap-anywhere text-berry italic">
               {recipient}

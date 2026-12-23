@@ -1,4 +1,4 @@
-import { isStoredStateV3, SCHEMA_VERSION, type DeviceState, type StoredStateV3 } from "./schema";
+import { isStoredStateV4, SCHEMA_VERSION, type DeviceState, type StoredStateV4 } from "./schema";
 
 /** The key keeps its "v1" suffix in every schema version; the version lives in schemaVersion. */
 export const STORAGE_KEY = "secret-santa:v1";
@@ -21,6 +21,8 @@ export const migrations: Record<number, (doc: Record<string, unknown>) => Record
   },
   /** 2 → 3: the device-only event becomes `legacy`; online events start empty (feature 004, FR-061). */
   2: (doc) => ({ schemaVersion: 3, events: [], legacy: doc }),
+  /** 3 → 4: add the sign-in code step (feature 005, FR-004). */
+  3: (doc) => ({ ...doc, schemaVersion: 4, signIn: null }),
 };
 
 export function migrate(doc: Record<string, unknown>, target = SCHEMA_VERSION): Record<string, unknown> {
@@ -74,7 +76,7 @@ export function load(storage: Storage | undefined): LoadResult {
   } catch {
     return { kind: "corrupt", raw };
   }
-  if (!isStoredStateV3(migrated)) return { kind: "corrupt", raw };
+  if (!isStoredStateV4(migrated)) return { kind: "corrupt", raw };
   const { schemaVersion: _v, ...state } = migrated;
   return { kind: "ok", state };
 }
@@ -83,7 +85,7 @@ export function load(storage: Storage | undefined): LoadResult {
 export function save(storage: Storage | undefined, state: DeviceState): boolean {
   try {
     if (!storage) return false;
-    const doc: StoredStateV3 = { schemaVersion: 3, ...state };
+    const doc: StoredStateV4 = { schemaVersion: 4, ...state };
     storage.setItem(STORAGE_KEY, JSON.stringify(doc));
     return true;
   } catch {

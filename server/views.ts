@@ -1,16 +1,22 @@
 // The privacy boundary (constitution I, FR-032): each view shows only what its caller may see.
-import type { MatchView, MeView, OrganizerView, PublicView } from "../src/domain/api.js";
+import type { EventCard, MatchView, MeView, OrganizerView, PublicView } from "../src/domain/api.js";
 import { LIMITS } from "../src/domain/types.js";
-import type { EventDoc, ServerParticipant } from "./eventDoc.js";
+import { isHeld, type EventDoc, type ServerParticipant } from "./eventDoc.js";
 
 const round = (doc: EventDoc) => doc.draw?.round ?? null;
 
-export function publicView(doc: EventDoc): PublicView {
+/** Behind a group link, before signing in: enough to know it is the right event (FR-024). */
+export const publicCard = (doc: EventDoc): EventCard => ({ signedIn: false, name: doc.details.name, exchangeDate: doc.details.exchangeDate });
+
+export function publicView(doc: EventDoc, accountId: string): PublicView {
   return {
+    signedIn: true,
+    organizer: doc.ownerId === accountId,
+    participant: doc.participants.some((p) => p.accountId === accountId),
     rev: doc.rev,
     status: doc.status,
     details: doc.details,
-    participants: doc.participants.map((p) => ({ id: p.id, name: p.name, joined: p.claimHash !== null })),
+    participants: doc.participants.map((p) => ({ id: p.id, name: p.name, joined: isHeld(p) || doc.status === "drawn" })),
   };
 }
 
@@ -34,7 +40,7 @@ export function matchView(doc: EventDoc, me: ServerParticipant): MatchView | nul
 
 export function canDraw(doc: EventDoc): boolean {
   const n = doc.participants.length;
-  return doc.status === "joining" && n >= LIMITS.participantsMin && n <= LIMITS.participantsMax && doc.participants.every((p) => p.claimHash !== null);
+  return doc.status === "joining" && n >= LIMITS.participantsMin && n <= LIMITS.participantsMax && doc.participants.every(isHeld);
 }
 
 export function organizerView(doc: EventDoc): OrganizerView {
@@ -47,11 +53,12 @@ export function organizerView(doc: EventDoc): OrganizerView {
     participants: doc.participants.map((p) => ({
       id: p.id,
       name: p.name,
-      joined: p.claimHash !== null,
+      joined: isHeld(p),
+      waiting: !isHeld(p) && doc.status === "drawn",
       hasWishlist: p.wishlist.length > 0,
       seen: p.seenAt !== null,
     })),
     canDraw: canDraw(doc),
-    freeCount: doc.participants.filter((p) => p.claimHash === null).length,
+    freeCount: doc.status === "joining" ? doc.participants.filter((p) => !isHeld(p)).length : 0,
   };
 }

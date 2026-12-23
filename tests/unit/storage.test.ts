@@ -55,7 +55,7 @@ const withRaw = (raw: string) => {
 };
 const doc = (state: AppState, extra: Record<string, unknown> = {}) => JSON.stringify({ schemaVersion: 2, ...state, ...extra });
 /** A valid version-2 document now loads as the device's legacy event (contracts/device-storage.md). */
-const asLegacy = (state: AppState) => ({ kind: "ok", state: { events: [], legacy: { schemaVersion: 2, ...state } } });
+const asLegacy = (state: AppState) => ({ kind: "ok", state: { events: [], legacy: { schemaVersion: 2, ...state }, signIn: null } });
 
 const ID = "AbCdEfGhIjKlMnOpQrStUv";
 const TOKEN = "zyxwvutsrqponmlkjihg_-";
@@ -69,7 +69,7 @@ const deviceEvent = (over: Partial<DeviceEvent> = {}): DeviceEvent => ({
   addedAt: "2026-12-11T10:00:00Z",
   ...over,
 });
-const device = (over: Partial<DeviceState> = {}): DeviceState => ({ events: [deviceEvent()], legacy: null, ...over });
+const device = (over: Partial<DeviceState> = {}): DeviceState => ({ events: [deviceEvent()], legacy: null, signIn: null, ...over });
 
 describe("load outcomes", () => {
   it("empty when nothing is saved", () => {
@@ -79,7 +79,7 @@ describe("load outcomes", () => {
     const s = new MemoryStorage();
     expect(save(s, device())).toBe(true);
     expect(load(s)).toEqual({ kind: "ok", state: device() });
-    expect(JSON.parse(s.getItem(STORAGE_KEY)!)).toMatchObject({ schemaVersion: 3 });
+    expect(JSON.parse(s.getItem(STORAGE_KEY)!)).toMatchObject({ schemaVersion: 4 });
   });
   it("corrupt on bad JSON, keeping the raw text for copying", () => {
     expect(load(withRaw("{bad json"))).toEqual({ kind: "corrupt", raw: "{bad json" });
@@ -164,8 +164,8 @@ describe("schema version 2: sent markers", () => {
       expect(load(withRaw(doc(s as unknown as AppState))).kind, JSON.stringify(sent)).toBe("corrupt");
     }
   });
-  it("future for a version above 3", () => {
-    const raw = JSON.stringify({ schemaVersion: 4, events: [], legacy: null });
+  it("future for a version above 4", () => {
+    const raw = JSON.stringify({ schemaVersion: 5, events: [], legacy: null, signIn: null });
     expect(load(withRaw(raw))).toEqual({ kind: "future", raw });
   });
 });
@@ -204,7 +204,26 @@ describe("schema version 3: device memory (contracts/device-storage.md)", () => 
   });
   it("accepts a participant-only device event", () => {
     const state = device({ events: [deviceEvent({ organizerToken: null, participantToken: TOKEN, participantId: "p1" })] });
-    expect(load(withRaw(JSON.stringify({ schemaVersion: 3, ...state })))).toEqual({ kind: "ok", state });
+    expect(load(withRaw(JSON.stringify({ schemaVersion: 4, ...state })))).toEqual({ kind: "ok", state });
+  });
+});
+
+describe("schema version 4: the code step (005 contracts/device-storage.md)", () => {
+  it("step 3 adds an empty sign-in and keeps the rest", () => {
+    const before = { schemaVersion: 3, events: [deviceEvent()], legacy: { schemaVersion: 2, ...base() } };
+    expect(migrations[3]!(structuredClone(before))).toEqual({ ...before, schemaVersion: 4, signIn: null });
+    expect(load(withRaw(JSON.stringify({ schemaVersion: 3, events: [deviceEvent()], legacy: null })))).toEqual({ kind: "ok", state: device() });
+  });
+  it("remembers the address a code went to", () => {
+    const s = new MemoryStorage();
+    const state = device({ signIn: { email: "ana@example.com", requestedAt: "2026-12-11T10:00:00.000Z" } });
+    save(s, state);
+    expect(load(s)).toEqual({ kind: "ok", state });
+  });
+  it("corrupt on an invalid sign-in", () => {
+    for (const signIn of [undefined, "x", {}, { email: 5, requestedAt: "t" }, { email: "ana@example.com" }]) {
+      expect(load(withRaw(JSON.stringify({ schemaVersion: 4, events: [], legacy: null, signIn }))).kind, JSON.stringify(signIn)).toBe("corrupt");
+    }
   });
 });
 

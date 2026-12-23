@@ -157,7 +157,7 @@
     mask: var(--chevron) center / contain no-repeat;
   }
 }
-@utility overline {
+@utility eyebrow {
   @apply text-xs font-bold tracking-[.13em] text-evergreen uppercase wrap-anywhere;
 }
 @utility notice {
@@ -246,7 +246,7 @@
   }
 }
 @utility btn-link {
-  @apply inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center px-1.5 font-display font-semibold text-evergreen underline underline-offset-4 hover:text-berry;
+  @apply inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center px-1.5 font-display font-semibold text-evergreen underline underline-offset-4 hover:text-berry disabled:cursor-default disabled:text-ink-soft disabled:no-underline;
 }
 
 /* Root owns the intro replay control and its focus handling. */

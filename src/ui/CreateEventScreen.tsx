@@ -8,9 +8,7 @@ import { LIMITS } from "../domain/types";
 import { normalizeName, validateBudget, validateEventName, validateParticipantName } from "../domain/validation";
 import { api } from "../net/api";
 import { newSecret } from "../share/links";
-import { useDevice } from "../state/device";
-import { navigate, nowIso } from "../state/navigate";
-import { rememberOrganizer } from "../storage/deviceEvents";
+import { navigate } from "../state/navigate";
 import { ErrorNotice } from "./components/Feedback";
 import { ExclusionsEditor, type EditableRule } from "./components/ExclusionsEditor";
 import { NameEditor } from "./components/NameEditor";
@@ -29,14 +27,13 @@ export const emptyDraft = (): CreateDraft => ({ name: "", exchangeDate: null, bu
 
 /** Organizer creates the event online (US1, FR-001, FR-002). */
 export function CreateEventScreen({ initial, onCreated }: { initial?: CreateDraft; onCreated?: () => void }) {
-  const { update } = useDevice();
   const [draft, setDraft] = useState<CreateDraft>(initial ?? emptyDraft);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ClientErrorCode | null>(null);
-  // Kept across Retry so a create that reached the server is not made twice (FR-070).
-  const secrets = useRef<{ eventId: string; organizerToken: string } | null>(null);
+  const [error, setError] = useState<{ code: ClientErrorCode; detail?: unknown } | null>(null);
+  // Kept across Retry so a create that reached the server is not made twice (004 FR-070).
+  const id = useRef<string | null>(null);
 
   const set = (patch: Partial<CreateDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -50,23 +47,20 @@ export function CreateEventScreen({ initial, onCreated }: { initial?: CreateDraf
   const create = async () => {
     setTried(true);
     if (blocker) return;
-    secrets.current ??= { eventId: newSecret(), organizerToken: newSecret() };
-    const { eventId, organizerToken } = secrets.current;
+    const eventId = (id.current ??= newSecret());
     const index = new Map(people.map((p, i) => [p.id, i]));
     setBusy(true);
     const res = await api.call("createEvent", {
       eventId,
-      organizerToken,
       details: { name: draft.name.trim(), exchangeDate: draft.exchangeDate, budget: draft.budget.trim(), exclusionsEnabled: draft.exclusionsEnabled },
       names: people.map((p) => p.name),
       exclusions: draft.rules.map((r) => ({ a: index.get(r.a)!, b: index.get(r.b)! })),
     });
     setBusy(false);
     if (!res.ok) {
-      setError(res.error);
+      setError({ code: res.error, detail: res.detail });
       return;
     }
-    update((s) => rememberOrganizer(s, eventId, organizerToken, { name: draft.name.trim(), exchangeDate: draft.exchangeDate }, nowIso()));
     onCreated?.();
     navigate(`#/e/${eventId}`);
   };
@@ -152,7 +146,7 @@ export function CreateEventScreen({ initial, onCreated }: { initial?: CreateDraf
         <p id="create-hint" aria-live="polite" className={tried && blocker ? "error-text" : "text-[0.8125rem] text-ink-soft"}>
           {tried ? (blocker ?? "") : ""}
         </p>
-        <ErrorNotice error={error} onRetry={create} />
+        <ErrorNotice error={error?.code} detail={error?.detail} onRetry={create} />
       </section>
     </div>
   );

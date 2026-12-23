@@ -18,7 +18,8 @@ function fakeUpstash() {
     };
     const [name, ...args] = cmd;
     let result: unknown = null;
-    if (name === "GET") result = alive(String(args[0]))?.value ?? null;
+    if (name === "MGET") result = args.map((k) => alive(String(k))?.value ?? null);
+    else if (name === "GET") result = alive(String(args[0]))?.value ?? null;
     else if (name === "SET") {
       const [k, v, nx, , exat] = args.map(String);
       if (nx === "NX" && alive(k!)) result = null;
@@ -26,7 +27,11 @@ function fakeUpstash() {
     } else if (name === "DEL") result = data.delete(String(args[0])) ? 1 : 0;
     else if (name === "EVAL") {
       const [script, , key, a1, a2, a3] = args.map(String);
-      if (script!.includes("INCR")) {
+      if (script!.includes("DECR")) {
+        const e = alive(key!);
+        if (e) e.value = String(Number(e.value) - 1);
+        result = 1;
+      } else if (script!.includes("INCR")) {
         const e = alive(key!);
         const n = (e ? Number(e.value) : 0) + 1;
         data.set(key!, { value: String(n), exat: e ? e.exat : nowSec + Number(a1) });
@@ -79,6 +84,14 @@ for (const [label, make] of suites) {
       expect(await store.compareAndSet("nope", "x", "y", null)).toBe("missing");
     });
 
+    it("reads many at once, in order, with null for what is missing", async () => {
+      const { store } = make();
+      await store.createIfAbsent("a", "1", 4_000_000_000);
+      await store.createIfAbsent("c", "3", 4_000_000_000);
+      expect(await store.getMany(["a", "b", "c"])).toEqual(["1", null, "3"]);
+      expect(await store.getMany([])).toEqual([]);
+    });
+
     it("deletes", async () => {
       const { store } = make();
       await store.createIfAbsent("k", "v1", 4_000_000_000);
@@ -91,6 +104,18 @@ for (const [label, make] of suites) {
       expect(await store.incrWindow("rl", 60)).toBe(1);
       expect(await store.incrWindow("rl", 60)).toBe(2);
       advance(61);
+      expect(await store.incrWindow("rl", 60)).toBe(1);
+    });
+
+    it("takes a count back, within the same window only", async () => {
+      const { store, advance } = make();
+      await store.incrWindow("rl", 60);
+      await store.incrWindow("rl", 60);
+      await store.decrWindow("rl");
+      expect(await store.incrWindow("rl", 60)).toBe(2);
+      advance(61);
+      await store.decrWindow("rl");
+      expect(await store.get("rl")).toBeNull();
       expect(await store.incrWindow("rl", 60)).toBe(1);
     });
   });

@@ -2,9 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Secret Santa Generator: a static, browser-only single-page app (no backend, no accounts) for
-drawing names and revealing them one person at a time, either pass-and-play on one device or
-through per-person secret links.
+Secret Santa Generator: a single-page app with one small server function. People sign in with a
+6-digit code sent by email, an organizer sets up an event and shares one group link, everyone picks
+their own name on their own phone, and the draw runs on the server so nobody sees more than their own
+match.
 
 ## Git workflow: one branch per feature
 
@@ -34,14 +35,16 @@ npm run build                                # tsc -b + vite build into dist/; m
 npm run preview                              # serve dist/ (dist/index.html won't work over file://)
 ```
 
+The dev server loads `server/` once, so restart it after changing server code (only `src/ui` hot-reloads).
 There is no linter; `tsc -b` (part of `npm run build`) is the type gate. `npm run dev -- --host`
 exposes the dev server to phones on the same network.
 
 ## Process and governance
 
 - `.specify/memory/constitution.md` overrides other practices. Key rules: surprise is sacred,
-  a correct draw or no draw (exact feasibility check), private by design with at most a minimal
-  backend (2.0.0: no accounts or tracking, auto-deleted data, nobody can fetch all pairings),
+  a correct draw or no draw (exact feasibility check), private by design with a minimal backend
+  (3.0.0: the email address is the only account data, never in the database or shown to others, no
+  tracking, auto-deleted data, nobody can fetch all pairings),
   tested core logic, WCAG AA and reduced motion, confirmation for destructive actions, and no feature beyond
   the approved spec (YAGNI).
 - Features follow Spec Kit: specify → clarify → plan → tasks → analyze → implement (the
@@ -54,7 +57,13 @@ exposes the dev server to phones on the same network.
 - Feature 004 (online draw, on `004-online-draw`) replaced pass-and-play and the per-person
   payload links with a group link, name claims on each person's own phone, wishlists and a
   server-side draw. Its plan and contracts (RPC API, links, device storage) are in
-  `specs/004-online-draw/`. Not deployed yet: deploying needs the owner's Vercel and Upstash.
+  `specs/004-online-draw/`.
+- Feature 005 (accounts, on `005-user-accounts`) replaced device tokens, the organizer link and the
+  personal links with email sign-in. Its contracts (RPC API, links, device storage, mail) in
+  `specs/005-user-accounts/` supersede 004's where they differ.
+- `main` is deployed on Vercel, so merging releases. 005 needs `AUTH_SECRET` (at least 32 characters),
+  `SMTP_USER` and `SMTP_PASS` set there first, and can't be rolled back without losing access to
+  changed events (`plan.md`, "Release order").
 
 ## Architecture
 
@@ -62,21 +71,24 @@ Stack: React 19, TypeScript, Vite, Tailwind CSS v4 (CSS-first: tokens and custom
 `@theme`/`@utility` in `src/styles.css`, no `tailwind.config`), Vitest (node environment).
 
 Layering, strictly one-way: `src/ui` → `src/state` → `src/domain`, `src/storage`, `src/share`.
-Everything except `src/ui` and the React hooks in `src/state` (`device.tsx`, `usePolling.ts`) is pure and unit-tested; change it
+Everything except `src/ui` and the React hooks in `src/state` (`account.tsx`, `device.tsx`, `usePolling.ts`) is pure and unit-tested; change it
 test-first.
 
 - **Routing** (`src/main.tsx`, `src/share/links.ts`): hash-based, `parseRoute` → home (`#/`, "My
-  events"), new (`#/new`), group (`#/e/<id>`), personal (`#/p/<id>/<token>`), organizer
-  (`#/o/<id>/<token>`), old (`#/r/…`, feature 001 links) or broken. Personal and organizer links
-  are stored on the device by `TokenIntake`, then the address is replaced with `#/e/<id>`.
+  events"), new (`#/new`), account (`#/account`), group (`#/e/<id>`), invite (`#/i/<id>/<token>`,
+  one use, after the draw), old (`#/r/…`, feature 001 links) or broken. The 004 links, personal
+  (`#/p/<id>/<token>`) and organizer (`#/o/<id>/<token>`), are no longer made but still work once:
+  `OldLinkScreen` moves the role to the account and replaces the address with `#/e/<id>`. Signed out,
+  `App.tsx` shows `SignInScreen` in the page's place and keeps the address.
   `Root` also owns the intro (feature 002): `IntroScreen` is an overlay on every page load and
   from the footer's "Watch the intro again"; the page under it stays mounted but `inert`. The
   clip's drawn "Start the game" pill is the Start button, placed with `src/ui/introGeometry.ts`.
 - **Screens** (`src/ui/`): `HomeScreen`, `CreateEventScreen`, `EventScreen` (tabs "Organize" /
-  "My match" when the device holds both roles), `OrganizeView`, `JoinView` (pick your name),
-  `MyMatchView` (reveal and own wishlist), `GoneScreen`, `RecoveryScreen`.
+  "My match" for organizers), `OrganizeView`, `JoinView` (pick your name), `MyMatchView` (reveal and
+  own wishlist), `SignInScreen`, `AccountScreen`, `InviteScreen`, `OldLinkScreen`, `GoneScreen`,
+  `RecoveryScreen`.
 - **Server** (`api/rpc.ts` → `server/`): one POST-only RPC endpoint, `{ action, ...params }`.
-  `server/handler.ts` parses, rate-limits (`rateLimit.ts`), authorizes by token hash, runs a pure
+  `server/handler.ts` parses, rate-limits (`rateLimit.ts`), authorizes by account, runs a pure
   operation from `ops.ts` over one `EventDoc` (`eventDoc.ts`) and writes it back with
   compare-and-set (up to 3 tries, then `busy`). `views.ts` is the privacy boundary: each caller
   gets only what they may see. Stores (`server/store/`): `memoryStore` for dev, preview and
@@ -84,15 +96,23 @@ test-first.
   `KV_REST_API_URL`/`KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`.
   `npm run dev`/`preview` serve the same handler at `/api/rpc` (plugin in `vite.config.ts`,
   loading `server/devPlugin.ts` at run time so the config imports no server code).
+- **Accounts** (`server/signIn.ts`, `accounts.ts`, `accountDoc.ts`, `session.ts`, `mail/`): the session
+  is an HttpOnly cookie, `ss_session=<secret>.<address>`; the server stores only the secret's hash and an
+  account key (`accountKey`: HMAC of the address with `AUTH_SECRET`), never the address. The event
+  document is the truth about roles (`ownerId`, `accountId`); an account's event list is only hints and
+  is checked against it. Mail goes through the `Mailer` interface: SMTP when configured, otherwise the
+  dev server prints codes in the terminal (`[dev] sign-in code for …`).
 - **Client** (`src/net/api.ts`, `src/state/`): typed `api.call(action, params)` (network failure
   → `offline`, `busy` retried once); `usePolling` re-reads every 15 s while visible
-  (`pollSchedule.ts`); `device.tsx` holds what this device remembers.
+  (`pollSchedule.ts`); `account.tsx` holds who is signed in and their events, and moves roles left on the
+  device from 004 to the account; `device.tsx` holds what this device remembers.
 - **Draw** (`src/domain/draw.ts`, run on the server): bipartite matching decides feasibility
   exactly, then a `crypto.getRandomValues` shuffle keeps the first valid assignment, with a
   randomised matching fallback. `Rng` is injectable (`makeSeededRng`) for deterministic tests.
-- **Device storage** (`src/storage/`): one versioned key `secret-santa:v1`, schema 3
-  `{ events: DeviceEvent[], legacy }` (tokens per event, newest first, at most 100). Migration
-  2 → 3 moves the old device-only event into `legacy` for import. Changing the stored shape
+- **Device storage** (`src/storage/`): one versioned key `secret-santa:v1`, schema 4
+  `{ events, legacy, signIn }`: `events` are only 004 roles waiting to move to an account, `signIn` is
+  the address a code was sent to. Migration 2 → 3 moves the old device-only event into `legacy` for
+  import. Changing the stored shape
   means bumping the version and adding a migration. Server documents have their own
   `schemaVersion`.
 
@@ -123,10 +143,14 @@ test-first.
 
 - Never show more than one participant's assignment on screen, in `document.title`, or in any
   shared item (link, copied message). Only `revealMatch` returns a match, and only the caller's
-  own; no response ever carries the pairing list, token hashes or someone else's wishlist
+  own; no response ever carries the pairing list, hashes, account ids, someone else's wishlist or any
+  address but the caller's own
   (tested in `tests/unit/server/handler.auth.test.ts`).
+- All tabs share the session cookie, so every request carries `account`, the address its page is open for
+  (`api.actAs`), and the server answers `signed-out` when it is not the caller's. A new role is checked
+  with `stillThere` after it is saved, so a deleted account never keeps one.
 - Ids and tokens travel in the request body or the URL fragment, never in a query string; the
-  server stores tokens only as SHA-256 hashes and never logs bodies.
+  server stores secrets only as hashes and never logs bodies, cookies, addresses or codes.
 - All user-facing strings go in `src/copy.ts` (English).
 - Don't use `crypto.randomUUID` or other secure-context-only APIs without a fallback: the app
   must work over plain `http://` on a LAN address (see `src/domain/ids.ts`, `newSecret`).
@@ -136,5 +160,5 @@ test-first.
   `tests/unit/server/esmImports.test.ts`.
 - Vite `base` is `"./"` so the build works from any sub-folder; keep asset paths relative.
 - Every destructive action (change people or rules after the draw, reset a claim, delete the
-  event, forget it on a device) asks for confirmation; after the draw the server refuses such
+  event, delete the account) asks for confirmation; after the draw the server refuses such
   changes with `confirm-required` until the request says `confirm: true`.

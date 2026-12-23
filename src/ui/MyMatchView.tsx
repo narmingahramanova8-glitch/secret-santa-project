@@ -3,32 +3,28 @@ import bow from "../assets/storybook/bow-red.png";
 import { copy } from "../copy";
 import type { ClientErrorCode, EventDetailsDto, MatchView, MeView } from "../domain/api";
 import { api } from "../net/api";
-import { appBase, personalLink } from "../share/links";
 import { usePolling } from "../state/usePolling";
-import { ErrorNotice, useCopy } from "./components/Feedback";
-import { LinkRow } from "./components/LinkRow";
+import { ErrorNotice } from "./components/Feedback";
 import { RevealCard } from "./components/RevealCard";
 import { WishlistEditor } from "./components/WishlistEditor";
 
 interface Props {
   eventId: string;
-  token: string;
   onDetails: (d: EventDetailsDto) => void;
-  /** The token was refused: the organizer reset this name. */
+  /** The name is not this account's any more: the organizer reset it. */
   onLost: () => void;
   onGone: () => void;
 }
 
 /** A participant's own page: wait, reveal their match, keep their wishlist (US2–US4). */
-export function MyMatchView({ eventId, token, onDetails, onLost, onGone }: Props) {
-  const poll = usePolling<MeView>(() => api.call("getMe", { eventId, token }), `${eventId}/${token}`);
+export function MyMatchView({ eventId, onDetails, onLost, onGone }: Props) {
+  const poll = usePolling<MeView>(() => api.call("getMe", { eventId }), eventId);
   const [match, setMatch] = useState<MatchView | null>(null);
   const [revealing, setRevealing] = useState(false);
   const [revealError, setRevealError] = useState<ClientErrorCode | null>(null);
   const [changed, setChanged] = useState(false);
   const [announce, setAnnounce] = useState("");
   const lastRound = useRef<number | null | undefined>(undefined);
-  const { copy: copyText, ui } = useCopy();
   const me = poll.data;
 
   useEffect(() => {
@@ -56,7 +52,7 @@ export function MyMatchView({ eventId, token, onDetails, onLost, onGone }: Props
 
   const reveal = async () => {
     setRevealing(true);
-    const res = await api.call("revealMatch", { eventId, token });
+    const res = await api.call("revealMatch", { eventId });
     setRevealing(false);
     if (res.ok) {
       setMatch(res.value);
@@ -69,8 +65,6 @@ export function MyMatchView({ eventId, token, onDetails, onLost, onGone }: Props
   if (!me) {
     return poll.error ? <ErrorNotice error={poll.error} onRetry={poll.refresh} /> : <p className="text-center text-ink-soft">{copy.loading}</p>;
   }
-
-  const link = personalLink(appBase(window.location), eventId, token);
 
   return (
     <div className="grid gap-3">
@@ -108,7 +102,7 @@ export function MyMatchView({ eventId, token, onDetails, onLost, onGone }: Props
       <WishlistEditor
         items={me.me.wishlist}
         onSave={async (items) => {
-          const res = await api.call("saveWishlist", { eventId, token, items });
+          const res = await api.call("saveWishlist", { eventId, items });
           if (res.ok) {
             await poll.refresh();
             return null;
@@ -117,11 +111,7 @@ export function MyMatchView({ eventId, token, onDetails, onLost, onGone }: Props
         }}
       />
 
-      <section className="card p-[15px]">
-        <LinkRow label={copy.personalLinkHeading} link={link} note={copy.personalLinkNote} onCopy={copyText} />
-      </section>
       {poll.error && <ErrorNotice error={poll.error} onRetry={poll.refresh} />}
-      {ui}
     </div>
   );
 }

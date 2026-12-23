@@ -2,16 +2,20 @@ import { useMemo, useState, type ReactNode } from "react";
 import garland from "./assets/storybook/garland-header.png";
 import { copy } from "./copy";
 import type { Route } from "./share/links";
+import { AccountProvider, useAccount } from "./state/account";
 import { DeviceProvider, useDevice } from "./state/device";
 import type { DeviceState } from "./storage/schema";
 import { browserStorage, clear, load, probe, type LoadResult } from "./storage/storage";
-import { StorageBanner } from "./ui/components/Feedback";
+import { AccountScreen } from "./ui/AccountScreen";
+import { ErrorNotice, StorageBanner } from "./ui/components/Feedback";
 import { CreateEventScreen } from "./ui/CreateEventScreen";
 import { EventScreen } from "./ui/EventScreen";
 import { GoneScreen } from "./ui/GoneScreen";
 import { HomeScreen } from "./ui/HomeScreen";
+import { InviteScreen } from "./ui/InviteScreen";
+import { OldLinkScreen } from "./ui/OldLinkScreen";
 import { RecoveryScreen } from "./ui/RecoveryScreen";
-import { TokenIntake } from "./ui/TokenIntake";
+import { EventSignIn, SignInScreen } from "./ui/SignInScreen";
 
 export function Shell({ children, banner, subtitle }: { children: ReactNode; banner?: ReactNode; subtitle?: string }) {
   return (
@@ -53,48 +57,69 @@ export function App({ route }: { route: Route }) {
     );
   }
 
-  const initial: DeviceState = boot.result.kind === "ok" ? boot.result.state : { events: [], legacy: null };
+  const initial: DeviceState = boot.result.kind === "ok" ? boot.result.state : { events: [], legacy: null, signIn: null };
   return (
     <DeviceProvider key={boot.key} storage={storage} initial={initial}>
-      <Routed route={route} unavailable={!boot.available || boot.result.kind === "unavailable"} />
+      <AccountProvider>
+        <Routed route={route} unavailable={!boot.available || boot.result.kind === "unavailable"} />
+      </AccountProvider>
     </DeviceProvider>
   );
 }
 
-function Routed({ route, unavailable }: { route: Route; unavailable: boolean }) {
-  const { saveFailed } = useDevice();
-  let page: ReactNode;
+/**
+ * Every page but the dead ends needs an account. Signed out, the way in takes the page's place and the
+ * address stays, so signing in simply shows the page that was asked for (FR-001, FR-004).
+ */
+function Page({ route }: { route: Route }) {
+  const { account, reload } = useAccount();
+  if (route.kind === "old" || route.kind === "broken") return <GoneScreen kind={route.kind} />;
+  if (account.status === "loading") return <p className="text-center text-ink-soft">{copy.loading}</p>;
+  if (account.status === "failed") return <ErrorNotice error={account.error} onRetry={() => void reload()} />;
+  if (account.status === "signed-out") {
+    return "eventId" in route ? <EventSignIn key={route.eventId} eventId={route.eventId} /> : <SignInScreen />;
+  }
   switch (route.kind) {
     case "home":
-      page = <HomeScreen />;
-      break;
+      return <HomeScreen />;
     case "new":
-      page = <CreateEventScreen key="new" />;
-      break;
+      return <CreateEventScreen key="new" />;
+    case "account":
+      return <AccountScreen />;
     case "group":
-      page = <EventScreen key={route.eventId} eventId={route.eventId} />;
-      break;
+      return <EventScreen key={route.eventId} eventId={route.eventId} />;
+    case "invite":
+      return <InviteScreen key={route.token} eventId={route.eventId} token={route.token} />;
     case "personal":
     case "organizer":
-      page = <TokenIntake key={`${route.kind}/${route.eventId}/${route.token}`} kind={route.kind} eventId={route.eventId} token={route.token} />;
-      break;
-    case "old":
-      page = <GoneScreen kind="old" />;
-      break;
-    case "broken":
-      page = <GoneScreen kind="broken" />;
-      break;
+      return <OldLinkScreen key={`${route.kind}/${route.token}`} kind={route.kind} eventId={route.eventId} token={route.token} />;
   }
+}
+
+function Routed({ route, unavailable }: { route: Route; unavailable: boolean }) {
+  const { saveFailed } = useDevice();
+  const { account } = useAccount();
+  const signedIn = account.status === "signed-in";
+  const home = route.kind !== "home" && (signedIn || route.kind === "old" || route.kind === "broken");
+  const own = signedIn && route.kind !== "account";
   return (
     <Shell banner={unavailable || saveFailed ? <StorageBanner /> : undefined}>
-      {route.kind !== "home" && (
-        <nav className="-mt-2 mb-2 text-center">
-          <a href="#/" className="btn-link text-sm">
-            ← {copy.myEvents}
-          </a>
+      {(home || own) && (
+        <nav aria-label={copy.appName} className="-mt-2 mb-2 flex flex-wrap justify-center gap-x-6">
+          {home && (
+            <a href="#/" className="btn-link text-sm">
+              ← {copy.myEvents}
+            </a>
+          )}
+          {own && (
+            <a href="#/account" className="btn-link text-sm">
+              {copy.account}
+            </a>
+          )}
         </nav>
       )}
-      {page}
+      {/* Another account starts every page afresh, so nothing of the last one can stay on it. */}
+      <Page key={signedIn ? account.email : ""} route={route} />
     </Shell>
   );
 }
