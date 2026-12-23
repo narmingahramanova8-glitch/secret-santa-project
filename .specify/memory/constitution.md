@@ -1,23 +1,3 @@
-<!--
-Sync Impact Report
-- Version change: 1.0.1 → 2.0.0 (MAJOR: Principle III redefined to allow a minimal backend;
-  pass-and-play removed from Principle V)
-- Modified principles:
-  - I. Surprise Is Sacred: adds the rule that no caller, organizer included, can fetch the full
-    pairing list from the server
-  - III. Client-Only & Private → III. Private by Design, Minimal Backend
-  - IV. Tested Core Logic: server API handlers and the store layer join the tested core
-  - V. Accessible & Responsive: "pass-and-play is phone-first" → each person on their own phone
-  - VI. Festive, Not Fragile: versioning and fail-safe now cover server-stored data too
-- Added sections: none
-- Removed sections: none
-- Changed sections: Technical Constraints (static SPA plus serverless API on Vercel; storage split
-  between the server store and the device's localStorage; data retention)
-- Deferred TODOs: none
-- Approved by the project owner on 2026-12-11 (feature 004: online join, one shared link, minimal
-  backend, pass-and-play removed)
--->
-
 # Secret Santa Generator Constitution
 
 ## Core Principles
@@ -29,11 +9,11 @@ Sync Impact Report
 - A reveal MUST require a deliberate confirmation step and MUST be dismissible in one action
   that leaves nothing on screen.
 - Shared text or links meant for one participant MUST carry only that participant's own
-  assignment, never the full pairing list. A link shared with the whole group MUST carry no
-  assignment at all.
-- The server MUST give a device only the assignment of the participant that device has claimed,
-  plus that recipient's wishlist. No endpoint MAY return the full pairing list to anyone, the
-  organizer included.
+  assignment, never the full pairing list. A link shared with the whole group, and an invite link
+  for one person, MUST carry no assignment at all.
+- The server MUST give a signed-in account only the assignment of the participant that account has
+  claimed, plus that recipient's wishlist. No endpoint MAY return the full pairing list to anyone,
+  the organizer included.
 
 Rationale: the product's only job is to keep the secret. A leak cannot be undone.
 
@@ -51,28 +31,39 @@ Rationale: a wrong draw is worse than no draw, because nobody finds out until th
 
 ### III. Private by Design, Minimal Backend
 
-- A minimal serverless backend MAY exist only to hold an event's shared state: its details,
-  participants, name claims, wishlists, exclusions and assignments. It MUST NOT hold anything
-  else.
-- There MUST be no user accounts, passwords, analytics, advertising or third-party tracking.
-  A device proves who it is with an unguessable token issued when it claims a name.
+- A minimal serverless backend MAY exist only to hold an event's shared state (its details,
+  participants, name claims, wishlists, exclusions and assignments) and the accounts that take part
+  in it. It MUST NOT hold anything else.
+- Everyone signs in with an email address and a one-time code sent to it. The email address MUST be
+  the only personal data an account holds; what else is stored for it is limited to its sign-in
+  sessions and the events it organizes or plays in.
+- An email address MUST be used only for signing in. It MUST NOT be shown to anyone but its owner,
+  the organizer included.
+- One-time codes MUST be short-lived, single-use and limited in attempts, and codes and session
+  secrets MUST be stored only as hashes.
+- There MUST be no passwords, analytics, advertising or third-party tracking.
 - Event data MUST be deleted automatically after the event (the retention period is set in the
-  plan) and MUST be deletable earlier by the organizer.
-- Personal data MUST NOT be placed in the query string of an http(s) URL or in server logs.
-  Event and claim identifiers in links MUST be unguessable. A `mailto:` link is handed to the
-  user's own mail app, not a server, and MAY carry a prefilled message.
-- Data MUST travel only over HTTPS to the app's own backend; no other service may receive it.
+  spec) and MUST be deletable earlier by the organizer. An account MUST be deletable at any time by
+  its owner and MUST be deleted automatically after a period without use set in the spec.
+- Personal data, codes and session secrets MUST NOT be placed in the query string of an http(s) URL
+  or in server logs. Event and invite identifiers in links MUST be unguessable.
+- Data MUST travel only over HTTPS or an equally encrypted connection to the app's own backend. The
+  one exception is the mail service that delivers sign-in codes, which MUST receive nothing but the
+  recipient's address and the code message.
+- The sending mail account may keep copies of the codes it sent. It MUST be used for nothing else,
+  MUST be open only to the project owner, and MUST delete its sent mail automatically within 31 days.
 
-Rationale: names and wishlists are personal data. Each person joining from their own phone needs
-shared state, so the backend holds the least it can, for the shortest time, with no identity
-beyond a per-event token.
+Rationale: names, wishlists and email addresses are personal data. An account lets people find
+their events again on any device, and an email address is the least that makes this possible, so
+the backend holds that and nothing more, for the shortest time.
 
 ### IV. Tested Core Logic (NON-NEGOTIABLE)
 
 - The draw algorithm, validation rules, persistence (load/save/migrate), share-link
   encoding/decoding, server API handlers and the server store layer MUST be pure or injectable
   modules with automated unit tests written before or alongside the implementation. API tests
-  MUST cover authorization: a token can read and change only what its participant may.
+  MUST cover authorization (a signed-in account can read and change only what its role in the event
+  allows) and sign-in (expired, reused, wrong and exhausted codes are refused).
 - The draw tests MUST cover: minimum group size, self-exclusion, exclusion rules, impossible
   configurations, and a randomized property test over many runs.
 - UI code MAY rely on manual verification, but every user story MUST have a written acceptance
@@ -97,8 +88,8 @@ have.
 - The visual language uses the defined palette (deep evergreen, warm red, cream, gold) and
   smooth reveal motion, but decoration MUST NOT obstruct content, slow interaction, or carry
   meaning on colour alone.
-- Every destructive action (remove participant after draw, reset draw, start a new event) MUST
-  ask for confirmation.
+- Every destructive action (remove participant after draw, reset draw, delete an event, delete an
+  account) MUST ask for confirmation.
 - Data written to localStorage or to the server store MUST be versioned; corrupt, unknown or
   unreachable data MUST fail safe to a clear recovery message instead of a blank or broken
   screen.
@@ -119,8 +110,10 @@ Rationale: a one-evening tool should stay easy to run, read and change.
 - Styling: Tailwind CSS; behaviour: vanilla JavaScript or React, as chosen and justified in the
   plan.
 - Persistence: shared event state lives in one server store chosen and justified in the plan.
-  The device keeps only its own claim tokens and cached state in `localStorage`, under a single
-  namespaced, versioned key.
+  The device keeps only its own sign-in session and cached state; whatever it keeps in
+  `localStorage` sits under a single namespaced, versioned key.
+- Mail: sign-in codes are the only emails the app sends, through one mail account that belongs to
+  the project owner. The sender MUST be replaceable by configuration.
 - Browser support: current and previous major versions of Chrome, Edge, Firefox and Safari
   (desktop and mobile).
 - Language: user-facing copy in English, kept in one place so it can be translated later.
@@ -146,4 +139,4 @@ Rationale: a one-evening tool should stay easy to run, read and change.
   section or materially expanding guidance, PATCH for wording fixes.
 - Runtime guidance for agents lives in `CLAUDE.md`.
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-08 | **Last Amended**: 2026-12-11
+**Version**: 3.0.0 | **Ratified**: 2026-12-08 | **Last Amended**: 2026-12-23

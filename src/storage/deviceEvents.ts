@@ -1,59 +1,51 @@
-// Pure updates to what this device remembers (contracts/device-storage.md).
-import { MAX_DEVICE_EVENTS, type DeviceEvent, type DeviceState } from "./schema";
+// Pure updates to what this device remembers (specs/005-user-accounts/contracts/device-storage.md):
+// roles left by feature 004 until they move to an account, and the sign-in code step.
+import type { ClientErrorCode } from "../domain/api";
+import type { DeviceState, PendingSignIn } from "./schema";
 
-interface Info {
-  name: string;
-  exchangeDate: string | null;
-}
+export type OldRole = "organizer" | "participant";
 
-function upsert(state: DeviceState, eventId: string, info: Info, now: string, patch: Partial<DeviceEvent>): DeviceState {
-  const existing = state.events.find((e) => e.eventId === eventId);
-  const next: DeviceEvent = existing
-    ? { ...existing, ...info, ...patch }
-    : {
-        eventId,
-        ...info,
-        organizerToken: null,
-        participantToken: null,
-        participantId: null,
-        addedAt: now,
-        ...patch,
-      };
-  const rest = state.events.filter((e) => e.eventId !== eventId);
-  return { ...state, events: [next, ...rest].slice(0, MAX_DEVICE_EVENTS) };
-}
+/** Every role this device still holds with a token of its own. */
+export const leftoverRoles = (state: DeviceState): { eventId: string; role: OldRole; token: string }[] =>
+  state.events.flatMap((e) => [
+    ...(e.organizerToken ? [{ eventId: e.eventId, role: "organizer" as const, token: e.organizerToken }] : []),
+    ...(e.participantToken ? [{ eventId: e.eventId, role: "participant" as const, token: e.participantToken }] : []),
+  ]);
 
-export const rememberOrganizer = (state: DeviceState, eventId: string, token: string, info: Info, now: string) =>
-  upsert(state, eventId, info, now, { organizerToken: token });
-
-export const rememberClaim = (state: DeviceState, eventId: string, participantId: string, token: string, info: Info, now: string) =>
-  upsert(state, eventId, info, now, { participantToken: token, participantId });
-
-/** Remove this device's claim; the entry goes when it holds nothing else. */
-export function dropClaim(state: DeviceState, eventId: string): DeviceState {
+/** Remove one role; the entry goes when it holds nothing else. */
+export function dropRole(state: DeviceState, eventId: string, role: OldRole): DeviceState {
+  const gone = role === "organizer" ? { organizerToken: null } : { participantToken: null, participantId: null };
   const events = state.events
-    .map((e) => (e.eventId === eventId ? { ...e, participantToken: null, participantId: null } : e))
+    .map((e) => (e.eventId === eventId ? { ...e, ...gone } : e))
     .filter((e) => e.organizerToken !== null || e.participantToken !== null);
   return { ...state, events };
 }
 
-export function dropOrganizer(state: DeviceState, eventId: string): DeviceState {
-  const events = state.events
-    .map((e) => (e.eventId === eventId ? { ...e, organizerToken: null } : e))
-    .filter((e) => e.organizerToken !== null || e.participantToken !== null);
-  return { ...state, events };
-}
+/**
+ * After offering a role to the server: it moved (null), or its token is worthless. In every other case it
+ * is kept. `not-allowed` means only that this account cannot take it, for example because it already has a
+ * name in the event: the token may belong to someone else who uses this device.
+ */
+export const roleIsSettled = (error: ClientErrorCode | null): boolean =>
+  error === null || error === "forbidden" || error === "not-found" || error === "invalid";
 
-export const forget = (state: DeviceState, eventId: string): DeviceState => ({
+const CODE_MS = 10 * 60_000;
+const RESEND_S = 60;
+
+/** A code is on its way to `email`; the next one can be asked for in `resendIn` seconds. */
+export const startSignIn = (state: DeviceState, email: string, resendIn: number, nowMs: number): DeviceState => ({
   ...state,
-  events: state.events.filter((e) => e.eventId !== eventId),
+  signIn: { email, requestedAt: new Date(nowMs - (RESEND_S - resendIn) * 1000).toISOString() },
 });
 
-/** Keep the cached name and date in step with the server; same object when nothing changed. */
-export function refreshCache(state: DeviceState, eventId: string, info: Info): DeviceState {
-  const e = state.events.find((x) => x.eventId === eventId);
-  if (!e || (e.name === info.name && e.exchangeDate === info.exchangeDate)) return state;
-  return { ...state, events: state.events.map((x) => (x.eventId === eventId ? { ...x, ...info } : x)) };
+export const endSignIn = (state: DeviceState): DeviceState => (state.signIn === null ? state : { ...state, signIn: null });
+
+/** The address waiting for its code, while a code can still work. */
+export function pendingSignIn(state: DeviceState, nowMs: number): PendingSignIn | null {
+  return state.signIn && nowMs - Date.parse(state.signIn.requestedAt) <= CODE_MS ? state.signIn : null;
 }
 
-export const findEvent = (state: DeviceState, eventId: string) => state.events.find((e) => e.eventId === eventId) ?? null;
+export function secondsUntilResend(signIn: PendingSignIn, nowMs: number): number {
+  const left = Math.ceil((Date.parse(signIn.requestedAt) + RESEND_S * 1000 - nowMs) / 1000);
+  return Math.min(RESEND_S, Math.max(0, left));
+}

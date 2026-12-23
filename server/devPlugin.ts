@@ -1,18 +1,25 @@
 // Mounts the RPC handler at /api/rpc in `npm run dev` and `npm run preview` (research R10).
-// Uses Redis when its variables are set, otherwise an in-memory store that empties on restart.
+// Uses Redis when its variables are set, otherwise an in-memory store that empties on restart. Without a
+// mailbox, sign-in codes are printed in the terminal.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Connect } from "vite";
 import { cryptoRng } from "../src/domain/random.js";
 import { createHandler } from "./handler.js";
+import { consoleMailer } from "./mail/mailer.js";
+import { mailConfig, smtpMailer } from "./mail/smtpMailer.js";
 import { createMemoryStore } from "./store/memoryStore.js";
 import { upstashFromEnv } from "./store/upstashStore.js";
 
 export function rpcMiddleware(env: Record<string, string | undefined>): Connect.NextHandleFunction {
+  const mail = mailConfig(env);
   const handler = createHandler({
     store: upstashFromEnv(env) ?? createMemoryStore(),
+    mailer: mail ? smtpMailer(mail) : consoleMailer(),
     now: Date.now,
     rng: cryptoRng(),
     salt: env.RATE_LIMIT_SALT ?? "dev-salt",
+    authSecret: env.AUTH_SECRET ?? "dev-only-secret",
+    secureCookies: false,
   });
 
   const middleware: Connect.NextHandleFunction = (req: IncomingMessage, res: ServerResponse, next) => {

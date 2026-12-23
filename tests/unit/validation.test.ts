@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  cleanCode,
   isPastDate,
   nameKey,
+  normalizeEmail,
   normalizeName,
   todayLocal,
   validateBudget,
+  validateEmail,
   validateEventName,
   validateParticipantName,
   validateRule,
@@ -94,5 +97,29 @@ describe("exclusion rules", () => {
   });
   it("requires both people", () => {
     expect(validateRule("", "1", [])).toBeDefined();
+  });
+});
+
+describe("email addresses (005 FR-011)", () => {
+  it("ignore capitals and surrounding spaces", () => {
+    expect(normalizeEmail("  Ana@Example.COM ")).toBe("ana@example.com");
+  });
+  it("accept ordinary addresses", () => {
+    for (const ok of ["ana@example.com", "Ana.B+santa@mail.example.co.uk", "a_b-c@x1.io", " ana@example.com "]) expect(validateEmail(ok), ok).toBeUndefined();
+  });
+  it("refuse what is missing, incomplete or more than one address", () => {
+    expect(validateEmail("  ")).toMatch(/enter/i);
+    for (const bad of ["ana", "ana@", "@example.com", "ana@example", "ana@@example.com", "a b@example.com", "ana@example.com,ben@example.com", "ana@example.com;x", "<ana@example.com>", "ana@example.com\nBcc: x@y.zz", "ana@.com", "ana@-x.com", "ana@example.com.", `${"a".repeat(65)}@example.com`, `ana@${"a.".repeat(130)}com`]) {
+      expect(validateEmail(bad), bad).toBeDefined();
+    }
+  });
+});
+
+describe("sign-in codes (005 FR-005)", () => {
+  it("accept 6 digits however they are pasted", () => {
+    for (const ok of ["012345", " 012345 ", "012 345", "012-345", "0 1 2 3 4 5\n"]) expect(cleanCode(ok), ok).toBe("012345");
+  });
+  it("refuse anything else", () => {
+    for (const bad of ["", "12345", "1234567", "12a456", "１２３４５６"]) expect(cleanCode(bad), bad).toBeNull();
   });
 });

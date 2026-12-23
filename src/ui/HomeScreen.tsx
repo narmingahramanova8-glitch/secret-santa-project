@@ -1,16 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import star from "../assets/storybook/star-gold.png";
 import { copy } from "../copy";
+import type { MyEvent } from "../domain/api";
 import { formatDate } from "../domain/validation";
+import { useAccount } from "../state/account";
 import { useDevice } from "../state/device";
 import { navigate } from "../state/navigate";
-import { forget } from "../storage/deviceEvents";
-import type { DeviceEvent, StoredStateV2 } from "../storage/schema";
+import type { StoredStateV2 } from "../storage/schema";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { CreateEventScreen, emptyDraft, type CreateDraft } from "./CreateEventScreen";
 
-const roleOf = (e: DeviceEvent) =>
-  e.organizerToken && e.participantToken ? copy.roleBoth : e.organizerToken ? copy.roleOrganizer : copy.roleParticipant;
+const roleOf = (e: MyEvent) => (e.organizer && e.participant ? copy.roleBoth : e.organizer ? copy.roleOrganizer : copy.roleParticipant);
 
 /** The old device-only event as a draft: details, names and rules only (FR-061). */
 function draftFromLegacy(legacy: StoredStateV2): CreateDraft {
@@ -25,18 +25,30 @@ function draftFromLegacy(legacy: StoredStateV2): CreateDraft {
   };
 }
 
-/** "My events" on this device (FR-006, FR-007), or the create form when there are none. */
+/** "My events" of this account, on any device, or the create form when there are none (005 FR-021). */
 export function HomeScreen() {
   const { state, update } = useDevice();
-  const [forgetting, setForgetting] = useState<DeviceEvent | null>(null);
+  const { account, reload } = useAccount();
+  const [fresh, setFresh] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [importing, setImporting] = useState(false);
   const legacy = state.legacy;
+  const events = account.status === "signed-in" ? account.events : [];
+
+  // Coming back here, the list may be older than what was just done; look again.
+  useEffect(() => {
+    let live = true;
+    void reload().then(() => live && setFresh(true));
+    return () => {
+      live = false;
+    };
+  }, [reload]);
 
   if (importing && legacy) {
     return <CreateEventScreen initial={draftFromLegacy(legacy)} onCreated={() => update((s) => ({ ...s, legacy: null }))} />;
   }
-  if (state.events.length === 0 && !legacy) return <CreateEventScreen />;
+  if (events.length === 0 && !fresh) return <p className="text-center text-ink-soft">{copy.loading}</p>;
+  if (events.length === 0 && !legacy) return <CreateEventScreen />;
 
   return (
     <div className="grid gap-3">
@@ -64,21 +76,18 @@ export function HomeScreen() {
           </h2>
           <img src={star} alt="" width={25} height={25} className="art mx-0 shrink-0" />
         </div>
-        {state.events.length === 0 ? (
+        {events.length === 0 ? (
           <p className="text-ink-soft">—</p>
         ) : (
           <ul className="divide-y divide-edge border-t border-edge">
-            {state.events.map((e) => (
-              <li key={e.eventId} className="flex items-center gap-2 py-2">
-                <a href={`#/e/${e.eventId}`} className="min-w-0 flex-1 smooth-corners [--corner:8px] hover:bg-notice">
+            {events.map((e) => (
+              <li key={e.eventId} className="py-2">
+                <a href={`#/e/${e.eventId}`} className="block smooth-corners [--corner:8px] hover:bg-notice">
                   <span className="block font-display text-lg font-semibold break-words text-evergreen">{e.name || copy.appName}</span>
                   <span className="block text-[0.8125rem] text-ink-soft">
                     {[roleOf(e), formatDate(e.exchangeDate)].filter(Boolean).join(" · ")}
                   </span>
                 </a>
-                <button type="button" className="btn-stitched shrink-0" aria-label={`${copy.forget} ${e.name}`} onClick={() => setForgetting(e)}>
-                  {copy.forget}
-                </button>
               </li>
             ))}
           </ul>
@@ -91,19 +100,6 @@ export function HomeScreen() {
         </button>
       </div>
 
-      <ConfirmDialog
-        open={forgetting !== null}
-        title={copy.forgetTitle(forgetting?.name ?? "")}
-        body={copy.forgetBody}
-        confirmLabel={copy.forgetYes}
-        tone="danger"
-        onCancel={() => setForgetting(null)}
-        onConfirm={() => {
-          const id = forgetting!.eventId;
-          setForgetting(null);
-          update((s) => forget(s, id));
-        }}
-      />
       <ConfirmDialog
         open={discarding}
         title={copy.legacyDiscardTitle}

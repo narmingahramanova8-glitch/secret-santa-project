@@ -1,4 +1,4 @@
-// Shapes shared by the browser and the server for POST /api/rpc (specs/004-online-draw/contracts/rpc-api.md).
+// Shapes shared by the browser and the server for POST /api/rpc (specs/005-user-accounts/contracts/rpc-api.md).
 import type { Id } from "./types.js";
 
 export interface WishItem {
@@ -41,12 +41,27 @@ export type ErrorCode =
   | "impossible"
   | "busy"
   | "rate-limited"
-  | "server-error";
+  | "server-error"
+  | "signed-out"
+  | "code-wrong"
+  | "code-expired"
+  | "mail-unavailable";
 
 /** What the browser can see: the server's codes plus "the request never arrived". */
 export type ClientErrorCode = ErrorCode | "offline";
 
+/** What a visitor without an account sees behind a group link (005 FR-024). */
+export interface EventCard {
+  signedIn: false;
+  name: string;
+  exchangeDate: string | null;
+}
+
+/** What any signed-in visitor sees. `joined` is true for every name once the names are drawn. */
 export interface PublicView {
+  signedIn: true;
+  organizer: boolean;
+  participant: boolean;
   rev: number;
   status: EventStatus;
   details: EventDetailsDto;
@@ -70,6 +85,8 @@ export interface OrganizerParticipantView {
   id: Id;
   name: string;
   joined: boolean;
+  /** Drawn, but nobody holds the name: it needs an invite link (005 FR-034). */
+  waiting: boolean;
   hasWishlist: boolean;
   seen: boolean;
 }
@@ -86,46 +103,77 @@ export interface OrganizerView {
   freeCount: number;
 }
 
-/** Request params per action (besides `action`). */
+/** One line in "My events". */
+export interface MyEvent {
+  eventId: string;
+  name: string;
+  exchangeDate: string | null;
+  organizer: boolean;
+  participant: boolean;
+}
+
+/**
+ * Request params per action, besides `action` and `account`. The caller is known from the session cookie;
+ * `account` is the address the page is open for, and the server answers `signed-out` when it is not theirs.
+ */
 export interface ActionParams {
+  requestCode: { email: string };
+  verifyCode: { email: string; code: string };
+  getAccount: Record<string, never>;
+  signOut: Record<string, never>;
+  /** `events`: ids of the organized events the person was told will be deleted. */
+  deleteAccount: { confirm: true; events: string[] };
+
   getEvent: { eventId: string };
-  claim: { eventId: string; participantId: Id; token: string };
-  getMe: { eventId: string; token: string };
-  saveWishlist: { eventId: string; token: string; items: WishItemInput[] };
-  revealMatch: { eventId: string; token: string };
   createEvent: {
     eventId: string;
-    organizerToken: string;
     details: EventDetailsDto;
     names: string[];
     /** Indexes into `names`. */
     exclusions: { a: number; b: number }[];
   };
-  getOrganizer: { eventId: string; organizerToken: string };
-  updateDetails: { eventId: string; organizerToken: string; details: EventDetailsDto };
-  addParticipant: { eventId: string; organizerToken: string; name: string; confirm?: boolean };
-  renameParticipant: { eventId: string; organizerToken: string; participantId: Id; name: string };
-  removeParticipant: { eventId: string; organizerToken: string; participantId: Id; confirm?: boolean };
-  setExclusions: {
-    eventId: string;
-    organizerToken: string;
-    exclusionsEnabled: boolean;
-    exclusions: { a: Id; b: Id }[];
-    confirm?: boolean;
-  };
-  resetClaim: { eventId: string; organizerToken: string; participantId: Id; newToken?: string };
-  draw: { eventId: string; organizerToken: string };
-  deleteEvent: { eventId: string; organizerToken: string; confirm: true };
+  claim: { eventId: string; participantId: Id };
+  /** Move a feature 004 role to this account: exactly one of the two tokens. */
+  adopt: { eventId: string; organizerToken: string } | { eventId: string; token: string };
+  getInvite: { eventId: string; inviteToken: string };
+  acceptInvite: { eventId: string; inviteToken: string };
+
+  getMe: { eventId: string };
+  saveWishlist: { eventId: string; items: WishItemInput[] };
+  revealMatch: { eventId: string };
+
+  getOrganizer: { eventId: string };
+  updateDetails: { eventId: string; details: EventDetailsDto };
+  addParticipant: { eventId: string; name: string; confirm?: boolean };
+  renameParticipant: { eventId: string; participantId: Id; name: string };
+  removeParticipant: { eventId: string; participantId: Id; confirm?: boolean };
+  setExclusions: { eventId: string; exclusionsEnabled: boolean; exclusions: { a: Id; b: Id }[]; confirm?: boolean };
+  /** `inviteToken` is required once the names are drawn. */
+  resetClaim: { eventId: string; participantId: Id; inviteToken?: string };
+  draw: { eventId: string };
+  deleteEvent: { eventId: string; confirm: true };
 }
 
 /** Success results per action (besides `ok: true`). */
 export interface ActionResults {
-  getEvent: PublicView;
+  /** Seconds until another code can be asked for. */
+  requestCode: { resendIn: number };
+  verifyCode: { email: string };
+  getAccount: { email: string; events: MyEvent[] };
+  signOut: Record<string, never>;
+  deleteAccount: Record<string, never>;
+
+  getEvent: EventCard | PublicView;
+  createEvent: { rev: number };
   claim: { participantId: Id };
+  adopt: Record<string, never>;
+  getInvite: { name: string; eventName: string };
+  acceptInvite: { participantId: Id };
+
   getMe: MeView;
   saveWishlist: { wishlist: WishItem[] };
   revealMatch: MatchView;
-  createEvent: { rev: number };
+
   getOrganizer: OrganizerView;
   updateDetails: { rev: number };
   addParticipant: { rev: number; participantId: Id };

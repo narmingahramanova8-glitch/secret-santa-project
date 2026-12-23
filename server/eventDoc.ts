@@ -1,11 +1,16 @@
-// The stored event (specs/004-online-draw/data-model.md). One JSON document per event.
+// The stored event (specs/005-user-accounts/data-model.md). One JSON document per event.
 import type { EventDetailsDto, EventStatus, RuleDto, WishItem } from "../src/domain/api.js";
 import { LIMITS } from "../src/domain/types.js";
 
 export interface ServerParticipant {
   id: string;
   name: string;
+  /** The account that holds the name. */
+  accountId: string | null;
+  /** The feature 004 token that holds the name, only until it moves to an account. */
   claimHash: string | null;
+  /** Hash of a one-time invite nobody has opened yet. Only while drawn, and never with `accountId`. */
+  inviteHash: string | null;
   claimedAt: string | null;
   wishlist: WishItem[];
   seenAt: string | null;
@@ -19,18 +24,24 @@ export interface ServerDraw {
 }
 
 export interface EventDoc {
-  schemaVersion: 1;
+  schemaVersion: 2;
   rev: number;
   id: string;
   createdAt: string;
   expiresAt: string;
-  organizerHash: string;
+  /** The organizer's account. */
+  ownerId: string | null;
+  /** The feature 004 organizer token, only until the role moves to an account. */
+  organizerHash: string | null;
   details: EventDetailsDto;
   participants: ServerParticipant[];
   exclusions: RuleDto[];
   status: EventStatus;
   draw: ServerDraw | null;
 }
+
+/** Someone holds this name: an account, or a feature 004 device that has not moved yet. */
+export const isHeld = (p: ServerParticipant) => p.accountId !== null || p.claimHash !== null;
 
 export const eventKey = (id: string) => `ss:event:${id}`;
 
@@ -60,7 +71,9 @@ function isParticipant(p: unknown): p is ServerParticipant {
     isStr(p.id) &&
     p.id !== "" &&
     isStr(p.name) &&
+    isStrOrNull(p.accountId) &&
     isStrOrNull(p.claimHash) &&
+    isStrOrNull(p.inviteHash) &&
     isStrOrNull(p.claimedAt) &&
     isStrOrNull(p.seenAt) &&
     Array.isArray(p.wishlist) &&
@@ -71,9 +84,10 @@ function isParticipant(p: unknown): p is ServerParticipant {
 
 /** Shape check on read: an unknown version or broken document fails safe (constitution VI). */
 export function isEventDoc(doc: unknown): doc is EventDoc {
-  if (!isObj(doc) || doc.schemaVersion !== 1) return false;
+  if (!isObj(doc) || doc.schemaVersion !== 2) return false;
   if (typeof doc.rev !== "number" || !Number.isInteger(doc.rev) || doc.rev < 1) return false;
-  if (!isStr(doc.id) || !isStr(doc.createdAt) || !isStr(doc.expiresAt) || !isStr(doc.organizerHash)) return false;
+  if (!isStr(doc.id) || !isStr(doc.createdAt) || !isStr(doc.expiresAt)) return false;
+  if (!isStrOrNull(doc.ownerId) || !isStrOrNull(doc.organizerHash)) return false;
   const d = doc.details;
   if (!isObj(d) || !isStr(d.name) || !isStrOrNull(d.exchangeDate) || !isStr(d.budget) || typeof d.exclusionsEnabled !== "boolean") return false;
   if (!Array.isArray(doc.participants) || !doc.participants.every(isParticipant)) return false;
@@ -85,4 +99,18 @@ export function isEventDoc(doc: unknown): doc is EventDoc {
   if (doc.status !== "drawn") return false;
   const draw = doc.draw;
   return isObj(draw) && isObj(draw.assignments) && isStr(draw.drawnAt) && typeof draw.round === "number" && draw.round >= 1;
+}
+
+/** Feature 004 documents gain the account fields; nothing they hold changes (FR-052). */
+function upgrade(doc: unknown): unknown {
+  if (!isObj(doc) || doc.schemaVersion !== 1 || !Array.isArray(doc.participants)) return doc;
+  const participants = doc.participants.map((p: unknown) => (isObj(p) ? { ...p, accountId: null, inviteHash: null } : p));
+  return { ...doc, schemaVersion: 2, ownerId: null, participants };
+}
+
+/** Parse a stored event of any known version, or throw. */
+export function readEventDoc(raw: string): EventDoc {
+  const doc = upgrade(JSON.parse(raw));
+  if (!isEventDoc(doc)) throw new Error("unreadable event");
+  return doc;
 }

@@ -6,12 +6,10 @@ import { LIMITS } from "../domain/types";
 import { validateBudget, validateEventName, validateParticipantName } from "../domain/validation";
 import { api } from "../net/api";
 import { announceMessage } from "../share/announce";
-import { appBase, groupLink, newSecret, organizerLink, personalLink } from "../share/links";
+import { appBase, groupLink, inviteLink, newSecret } from "../share/links";
 import { isLocalOnly } from "../share/locality";
-import { useDevice } from "../state/device";
 import { navigate } from "../state/navigate";
 import { usePolling } from "../state/usePolling";
-import { forget } from "../storage/deviceEvents";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { ErrorNotice, useCopy } from "./components/Feedback";
 import { ExclusionsEditor } from "./components/ExclusionsEditor";
@@ -21,7 +19,6 @@ import { EventDetailsForm } from "./EventDetailsForm";
 
 interface Props {
   eventId: string;
-  token: string;
   onDetails: (d: EventDetailsDto) => void;
   onLost: () => void;
   onGone: () => void;
@@ -39,9 +36,8 @@ const listNames = (names: string[]) =>
   names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 /** The organizer's page: invite, follow who joined, draw, and manage (US1, US3, US5). */
-export function OrganizeView({ eventId, token, onDetails, onLost, onGone }: Props) {
-  const { update } = useDevice();
-  const poll = usePolling<OrganizerView>(() => api.call("getOrganizer", { eventId, organizerToken: token }), `${eventId}/${token}`);
+export function OrganizeView({ eventId, onDetails, onLost, onGone }: Props) {
+  const poll = usePolling<OrganizerView>(() => api.call("getOrganizer", { eventId }), eventId);
   const { copy: copyText, ui } = useCopy();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ClientErrorCode | null>(null);
@@ -101,7 +97,8 @@ export function OrganizeView({ eventId, token, onDetails, onLost, onGone }: Prop
   }
 
   const redrawAsk = { title: copy.changeAfterDrawTitle, body: copy.changeAfterDrawBody, yes: copy.changeAfterDrawYes, tone: "danger" as const };
-  const auth = { eventId, organizerToken: token };
+  const auth = { eventId };
+  const someoneWaits = view.participants.some((p) => p.waiting);
 
   const draw = () => send(() => api.call("draw", auth));
 
@@ -129,7 +126,6 @@ export function OrganizeView({ eventId, token, onDetails, onLost, onGone }: Prop
         </div>
         {isLocalOnly(window.location) && <p className="notice">{copy.localOnly}</p>}
         <LinkRow label={copy.groupLink} link={group} onCopy={copyText} />
-        <LinkRow label={copy.organizerLink} link={organizerLink(base, eventId, token)} note={copy.organizerLinkNote} onCopy={copyText} />
       </section>
 
       <section aria-label={drawn ? copy.drawnHeading : copy.draw} className="flex flex-col items-center gap-1.5 pt-1 text-center">
@@ -191,7 +187,11 @@ export function OrganizeView({ eventId, token, onDetails, onLost, onGone }: Prop
                   <div className="min-w-0 flex-1 basis-32">
                     <p className="font-semibold break-words">{p.name}</p>
                     <p className="text-xs text-ink-soft">
-                      {[p.joined ? `✓ ${copy.joined}` : copy.free, p.hasWishlist ? `🎁 ${copy.hasWishlist}` : "", drawn ? (p.seen ? `👀 ${copy.seen}` : copy.notSeen) : ""]
+                      {[
+                        p.joined ? `✓ ${copy.joined}` : p.waiting ? `✉️ ${copy.waitingForInvite}` : copy.free,
+                        p.hasWishlist ? `🎁 ${copy.hasWishlist}` : "",
+                        drawn && !p.waiting ? (p.seen ? `👀 ${copy.seen}` : copy.notSeen) : "",
+                      ]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
@@ -199,28 +199,28 @@ export function OrganizeView({ eventId, token, onDetails, onLost, onGone }: Prop
                   <button type="button" className="btn-stitched shrink-0" disabled={busy} aria-label={`${copy.rename} ${p.name}`} onClick={() => setRenaming(p.id)}>
                     {copy.rename}
                   </button>
-                  {p.joined && (
+                  {(p.joined || p.waiting) && (
                     <button
                       type="button"
                       className="btn-stitched shrink-0"
                       disabled={busy}
-                      aria-label={`${copy.resetClaim} ${p.name}`}
+                      aria-label={`${p.waiting ? copy.newInvite : copy.resetClaim} ${p.name}`}
                       onClick={() =>
                         setPending({
-                          title: copy.resetClaimTitle(p.name),
-                          body: drawn ? copy.resetClaimBodyAfter : copy.resetClaimBodyBefore,
-                          yes: copy.resetClaimYes,
-                          tone: "danger",
+                          title: p.waiting ? copy.newInviteTitle(p.name) : copy.resetClaimTitle(p.name),
+                          body: p.waiting ? copy.newInviteBody : drawn ? copy.resetClaimBodyAfter : copy.resetClaimBodyBefore,
+                          yes: p.waiting ? copy.newInvite : copy.resetClaimYes,
+                          tone: p.waiting ? "default" : "danger",
                           run: async () => {
-                            // After the draw the name moves to a new link and is never free (FR-015).
-                            const newToken = drawn ? newSecret() : undefined;
-                            const ok = await send(() => api.call("resetClaim", { ...auth, participantId: p.id, newToken }));
-                            if (ok && newToken) setNewLink({ name: p.name, link: personalLink(base, eventId, newToken) });
+                            // After the draw the name waits for this invite and is never free (FR-032).
+                            const inviteToken = drawn ? newSecret() : undefined;
+                            const ok = await send(() => api.call("resetClaim", { ...auth, participantId: p.id, inviteToken }));
+                            if (ok && inviteToken) setNewLink({ name: p.name, link: inviteLink(base, eventId, inviteToken) });
                           },
                         })
                       }
                     >
-                      {copy.resetClaim}
+                      {p.waiting ? copy.newInvite : copy.resetClaim}
                     </button>
                   )}
                   <button
@@ -254,7 +254,7 @@ export function OrganizeView({ eventId, token, onDetails, onLost, onGone }: Prop
               if (problem) return problem;
               await send((confirm) => api.call("addParticipant", { ...auth, name, confirm }), {
                 title: copy.addAfterDrawTitle,
-                body: copy.addAfterDrawBody,
+                body: someoneWaits ? `${copy.addAfterDrawBody} ${copy.addAfterDrawWaiting}` : copy.addAfterDrawBody,
                 yes: copy.addParticipant,
                 tone: "danger",
               });
@@ -312,10 +312,7 @@ export function OrganizeView({ eventId, token, onDetails, onLost, onGone }: Prop
               tone: "danger",
               run: async () => {
                 const ok = await send(() => api.call("deleteEvent", { ...auth, confirm: true }));
-                if (ok) {
-                  update((s) => forget(s, eventId));
-                  navigate("#/");
-                }
+                if (ok) navigate("#/");
               },
             })
           }
@@ -339,8 +336,8 @@ export function OrganizeView({ eventId, token, onDetails, onLost, onGone }: Prop
       />
       <ConfirmDialog
         open={newLink !== null}
-        title={copy.newPersonalLinkTitle(newLink?.name ?? "")}
-        body={newLink && <LinkRow label={copy.newPersonalLinkBody} link={newLink.link} onCopy={copyText} />}
+        title={copy.inviteLinkTitle(newLink?.name ?? "")}
+        body={newLink && <LinkRow label={copy.inviteLinkBody} link={newLink.link} onCopy={copyText} />}
         confirmLabel={copy.close}
         single
         onCancel={() => setNewLink(null)}

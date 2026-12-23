@@ -91,7 +91,8 @@ export function StorageBanner() {
 }
 
 /** Plain-language text for a failed call (FR-070). */
-export function errorText(error: ClientErrorCode): string {
+export function errorText(error: ClientErrorCode, detail?: unknown): string {
+  if ((detail as { reason?: string } | undefined)?.reason === "too-many-events") return copy.errTooManyEvents;
   switch (error) {
     case "offline":
       return copy.errOffline;
@@ -114,8 +115,8 @@ export function errorText(error: ClientErrorCode): string {
 }
 
 /** A failed call (`error`) or a ready-made message, with an optional Retry. */
-export function ErrorNotice({ error, message, onRetry }: { error?: ClientErrorCode | null; message?: string | null; onRetry?: () => void }) {
-  const text = message ?? (error ? errorText(error) : null);
+export function ErrorNotice({ error, detail, message, onRetry }: { error?: ClientErrorCode | null; detail?: unknown; message?: string | null; onRetry?: () => void }) {
+  const text = message ?? (error ? errorText(error, detail) : null);
   if (!text) return null;
   return (
     <div role="alert" className="notice flex flex-wrap items-center justify-between gap-2">

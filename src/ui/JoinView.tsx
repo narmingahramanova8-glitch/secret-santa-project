@@ -1,13 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { copy } from "../copy";
-import type { ClientErrorCode, EventDetailsDto, PublicView } from "../domain/api";
+import type { ClientErrorCode, EventDetailsDto } from "../domain/api";
 import { formatDate } from "../domain/validation";
 import { api } from "../net/api";
-import { newSecret } from "../share/links";
-import { useDevice } from "../state/device";
-import { nowIso } from "../state/navigate";
 import { usePolling } from "../state/usePolling";
-import { rememberClaim } from "../storage/deviceEvents";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { ErrorNotice } from "./components/Feedback";
 
@@ -15,43 +11,36 @@ interface Props {
   eventId: string;
   notice?: string | null;
   onDetails: (d: EventDetailsDto) => void;
+  /** This account has a name here now. */
+  onJoined: () => void;
   onGone: () => void;
 }
 
-/** Pick your own name from the group link (US2, FR-011–FR-013). */
-export function JoinView({ eventId, notice, onDetails, onGone }: Props) {
-  const { update } = useDevice();
-  const poll = usePolling<PublicView>(() => api.call("getEvent", { eventId }), eventId);
+/** Pick your own name from the group link (US3, FR-030). */
+export function JoinView({ eventId, notice, onDetails, onJoined, onGone }: Props) {
+  const poll = usePolling(() => api.call("getEvent", { eventId }), eventId);
   const [picking, setPicking] = useState<{ id: string; name: string } | null>(null);
-  const [error, setError] = useState<{ code?: ClientErrorCode; message?: string } | null>(null);
+  const [error, setError] = useState<{ code?: ClientErrorCode; detail?: unknown; message?: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  // One token per name, kept across Retry so a claim that reached the server succeeds again (FR-070).
-  const tokens = useRef(new Map<string, string>());
-  const view = poll.data;
+  const view = poll.data?.signedIn ? poll.data : null;
 
   useEffect(() => {
     if (poll.error === "not-found") onGone();
   }, [poll.error, onGone]);
   useEffect(() => {
     if (view) onDetails(view.details);
-  }, [view, onDetails]);
+    if (view?.participant) onJoined(); // also when the name was picked on another device
+  }, [view, onDetails, onJoined]);
 
   const claim = async (p: { id: string; name: string }) => {
-    const token = tokens.current.get(p.id) ?? newSecret();
-    tokens.current.set(p.id, token);
     setBusy(true);
-    const res = await api.call("claim", { eventId, participantId: p.id, token });
+    const res = await api.call("claim", { eventId, participantId: p.id });
     setBusy(false);
-    if (res.ok) {
-      const d = view!.details;
-      update((s) => rememberClaim(s, eventId, p.id, token, { name: d.name, exchangeDate: d.exchangeDate }, nowIso()));
-      return;
-    }
+    if (res.ok) return onJoined();
     if (res.error === "taken") {
-      tokens.current.delete(p.id);
       setError({ message: copy.joinTaken });
       void poll.refresh();
-    } else setError({ code: res.error });
+    } else setError({ code: res.error, detail: res.detail });
   };
 
   if (!view) {
@@ -63,7 +52,7 @@ export function JoinView({ eventId, notice, onDetails, onGone }: Props) {
     <div className="grid gap-3">
       {notice && <ErrorNotice message={notice} />}
       <section className="card p-[15px] text-center">
-        <p className="overline">{[formatDate(details.exchangeDate), details.budget].filter(Boolean).join(" · ")}</p>
+        <p className="eyebrow">{[formatDate(details.exchangeDate), details.budget].filter(Boolean).join(" · ")}</p>
         <h2 className="mt-1 font-display text-[1.6875rem] font-semibold break-words text-evergreen">{details.name}</h2>
       </section>
 
@@ -95,7 +84,7 @@ export function JoinView({ eventId, notice, onDetails, onGone }: Props) {
             ))}
           </ul>
           <div className="mt-2">
-            <ErrorNotice error={error?.code} message={error?.message} onRetry={error?.code && picking ? () => claim(picking) : undefined} />
+            <ErrorNotice error={error?.code} detail={error?.detail} message={error?.message} onRetry={error?.code && picking ? () => claim(picking) : undefined} />
           </div>
         </section>
       )}

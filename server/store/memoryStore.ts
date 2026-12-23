@@ -1,7 +1,7 @@
 // In-memory store for `npm run dev`, `npm run preview` and tests (research R10). Data is lost on restart.
 import type { CasResult, Store } from "./store.js";
 
-export function createMemoryStore(now: () => number = Date.now): Store {
+export function createMemoryStore(now: () => number = Date.now): Store & { keys(): string[] } {
   const data = new Map<string, { value: string; expiresAt: number | null }>();
   const live = (key: string) => {
     const e = data.get(key);
@@ -14,6 +14,9 @@ export function createMemoryStore(now: () => number = Date.now): Store {
   return {
     async get(key) {
       return live(key)?.value ?? null;
+    },
+    async getMany(keys) {
+      return keys.map((key) => live(key)?.value ?? null);
     },
     async createIfAbsent(key, value, expireAtSec) {
       if (live(key)) return false;
@@ -36,5 +39,11 @@ export function createMemoryStore(now: () => number = Date.now): Store {
       data.set(key, { value: String(n), expiresAt: e ? e.expiresAt : now() + windowSeconds * 1000 });
       return n;
     },
+    async decrWindow(key) {
+      const e = live(key);
+      if (e) data.set(key, { ...e, value: String(Number(e.value) - 1) });
+    },
+    /** For tests. */
+    keys: () => [...data.keys()].filter((key) => live(key)),
   };
 }

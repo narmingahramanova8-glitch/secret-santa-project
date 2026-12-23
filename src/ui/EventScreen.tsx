@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { copy } from "../copy";
-import type { EventDetailsDto } from "../domain/api";
-import { useDevice } from "../state/device";
-import { navigate } from "../state/navigate";
-import { dropClaim, dropOrganizer, findEvent, forget, refreshCache } from "../storage/deviceEvents";
+import type { ClientErrorCode, EventDetailsDto } from "../domain/api";
+import { api } from "../net/api";
+import { useAccount } from "../state/account";
+import { ErrorNotice } from "./components/Feedback";
 import { GoneScreen } from "./GoneScreen";
 import { JoinView } from "./JoinView";
 import { MyMatchView } from "./MyMatchView";
@@ -11,54 +11,52 @@ import { OrganizeView } from "./OrganizeView";
 
 type Tab = "organize" | "match";
 
-/** One event, by what this device holds for it: organizer, participant, both, or nothing yet (FR-008). */
+/** One event, by this account's roles in it: organizer, participant, both, or nothing yet (US2, US3). */
 export function EventScreen({ eventId }: { eventId: string }) {
-  const { state, update } = useDevice();
-  const entry = findEvent(state, eventId);
+  const { restart } = useAccount();
+  const [roles, setRoles] = useState<{ organizer: boolean; participant: boolean } | null>(null);
+  const [error, setError] = useState<ClientErrorCode | null>(null);
   const [tab, setTab] = useState<Tab>("organize");
-  const [gone, setGone] = useState(false);
   const [claimLost, setClaimLost] = useState(false);
 
-  const onDetails = useCallback(
-    (d: EventDetailsDto) => {
-      // Never a recipient in the title (constitution I).
-      document.title = d.name ? `${copy.appName}: ${d.name}` : copy.appName;
-      update((s) => refreshCache(s, eventId, { name: d.name, exchangeDate: d.exchangeDate }));
-    },
-    [eventId, update],
-  );
-  const onGone = useCallback(() => setGone(true), []);
-  const onClaimLost = useCallback(() => {
-    update((s) => dropClaim(s, eventId));
-    setClaimLost(true);
-  }, [eventId, update]);
-  const onOrganizerLost = useCallback(() => update((s) => dropOrganizer(s, eventId)), [eventId, update]);
+  /** Ask which roles this account has. After that the views below notice every change themselves. */
+  const readRoles = useCallback(async () => {
+    setError(null);
+    const res = await api.call("getEvent", { eventId });
+    if (!res.ok) setError(res.error);
+    else if (res.value.signedIn) setRoles({ organizer: res.value.organizer, participant: res.value.participant });
+    else void restart();
+  }, [eventId, restart]);
+  useEffect(() => void readRoles(), [readRoles]);
 
+  const onDetails = useCallback((d: EventDetailsDto) => {
+    // Never a recipient in the title (constitution I).
+    document.title = d.name ? `${copy.appName}: ${d.name}` : copy.appName;
+  }, []);
   useEffect(() => () => void (document.title = copy.appName), []);
 
-  if (gone) {
-    return (
-      <GoneScreen
-        kind="gone"
-        onForget={
-          entry
-            ? () => {
-                update((s) => forget(s, eventId));
-                navigate("#/");
-              }
-            : undefined
-        }
-      />
-    );
-  }
+  const onGone = useCallback(() => setError("not-found"), []);
+  const setRole = (role: Partial<{ organizer: boolean; participant: boolean }>) => setRoles((r) => (r ? { ...r, ...role } : r));
+  const onLost = useCallback(() => setRole({ organizer: false }), []);
+  const onClaimLost = useCallback(() => {
+    setClaimLost(true);
+    setRole({ participant: false });
+  }, []);
+  const onJoined = useCallback(() => {
+    setClaimLost(false);
+    setRole({ participant: true });
+  }, []);
 
-  const participantPane = entry?.participantToken ? (
-    <MyMatchView key={entry.participantToken} eventId={eventId} token={entry.participantToken} onDetails={onDetails} onLost={onClaimLost} onGone={onGone} />
+  if (error === "not-found") return <GoneScreen kind="gone" />;
+  if (!roles) return error ? <ErrorNotice error={error} onRetry={readRoles} /> : <p className="text-center text-ink-soft">{copy.loading}</p>;
+
+  const participantPane = roles.participant ? (
+    <MyMatchView eventId={eventId} onDetails={onDetails} onLost={onClaimLost} onGone={onGone} />
   ) : (
-    <JoinView eventId={eventId} notice={claimLost ? copy.claimLost : null} onDetails={onDetails} onGone={onGone} />
+    <JoinView eventId={eventId} notice={claimLost ? copy.claimLost : null} onDetails={onDetails} onJoined={onJoined} onGone={onGone} />
   );
 
-  if (!entry?.organizerToken) return participantPane;
+  if (!roles.organizer) return participantPane;
 
   const tabs: [Tab, string][] = [
     ["organize", copy.tabOrganize],
@@ -83,11 +81,7 @@ export function EventScreen({ eventId }: { eventId: string }) {
         ))}
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === "organize" ? (
-          <OrganizeView key={entry.organizerToken} eventId={eventId} token={entry.organizerToken} onDetails={onDetails} onLost={onOrganizerLost} onGone={onGone} />
-        ) : (
-          participantPane
-        )}
+        {tab === "organize" ? <OrganizeView eventId={eventId} onDetails={onDetails} onLost={onLost} onGone={onGone} /> : participantPane}
       </div>
     </div>
   );

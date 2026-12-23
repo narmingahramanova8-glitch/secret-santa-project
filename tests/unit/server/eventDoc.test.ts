@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { expiryFor, isEventDoc, type EventDoc } from "../../../server/eventDoc";
-import { sampleDoc } from "./fixtures";
+import { expiryFor, isEventDoc, readEventDoc, type EventDoc } from "../../../server/eventDoc";
+import { sampleDoc, sampleDocV1 } from "./fixtures";
 
 
 describe("event expiry (FR-050, research R8)", () => {
@@ -18,7 +18,9 @@ describe("EventDoc shape check", () => {
   });
   it("rejects unknown versions and broken shapes", () => {
     const bad: ((d: EventDoc) => unknown)[] = [
-      (d) => ({ ...d, schemaVersion: 2 }),
+      (d) => ({ ...d, schemaVersion: 3 }),
+      (d) => ({ ...d, ownerId: 5 }),
+      (d) => ({ ...d, participants: [{ ...d.participants[0], accountId: undefined }] }),
       (d) => ({ ...d, rev: 0 }),
       (d) => ({ ...d, status: "done" }),
       (d) => ({ ...d, status: "drawn" }), // drawn without a draw
@@ -29,5 +31,20 @@ describe("EventDoc shape check", () => {
       () => "text",
     ];
     for (const f of bad) expect(isEventDoc(f(sampleDoc()))).toBe(false);
+  });
+});
+
+describe("reading stored events (FR-052)", () => {
+  it("upgrades a feature 004 document without changing names, wishlists, the draw or seen markers", () => {
+    const old = sampleDocV1();
+    const doc = readEventDoc(JSON.stringify(old));
+    expect(doc).toMatchObject({ schemaVersion: 2, rev: 3, ownerId: null, organizerHash: old.organizerHash, status: "drawn", draw: old.draw, details: old.details });
+    expect(doc.participants).toEqual(old.participants.map((p) => ({ ...p, accountId: null, inviteHash: null })));
+  });
+  it("reads the current version as it is and refuses anything else", () => {
+    expect(readEventDoc(JSON.stringify(sampleDoc()))).toEqual(sampleDoc());
+    for (const raw of ["null", "{}", JSON.stringify({ ...sampleDocV1(), participants: "x" }), JSON.stringify({ ...sampleDoc(), schemaVersion: 9 })]) {
+      expect(() => readEventDoc(raw), raw).toThrow();
+    }
   });
 });
