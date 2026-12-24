@@ -263,9 +263,9 @@ export const copy = {
   startFreshBody: "It's removed from this browser. Your online events stay in your account.",
   startFreshYes: "Delete it",
 
-  // Intro screen (feature 002)
+  // Intro screen (features 002 and 007)
   introTitle: "Merry Christmas!",
-  introTagline: "A little magic, a little mystery, lots of joyful surprises. Join the Secret Santa adventure!",
+  introTagline: "A little magic, a little mystery,\nlots of joyful surprises.\nJoin the Secret Santa adventure!",
   introStart: "Start the game",
   introReplay: "Watch the intro again",
 } as const;

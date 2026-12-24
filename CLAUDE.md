@@ -63,6 +63,8 @@ exposes the dev server to phones on the same network.
   `specs/005-user-accounts/` supersede 004's where they differ.
 - Feature 006 (on `006-mixed-draw-row-menu`): the draw avoids mutual pairs, and each name's actions in
   "Who's playing?" sit in a `RowMenu`. Its spec replaces 001 FR-015a.
+- Feature 007 (on `007-animated-intro`): the intro is a moving scene made of the owner's separate
+  drawings. Its spec replaces 002's picture, hotspot and layout; when it shows and how it closes is still 002.
 - `main` is deployed on Vercel, so merging releases. 005 needs `AUTH_SECRET` (at least 32 characters),
   `SMTP_USER` and `SMTP_PASS` set there first, and can't be rolled back without losing access to
   changed events (`plan.md`, "Release order").
@@ -83,8 +85,10 @@ test-first.
   `OldLinkScreen` moves the role to the account and replaces the address with `#/e/<id>`. Signed out,
   `App.tsx` shows `SignInScreen` in the page's place and keeps the address.
   `Root` also owns the intro (feature 002): `IntroScreen` is an overlay on every page load and
-  from the footer's "Watch the intro again"; the page under it stays mounted but `inert`. The
-  clip's drawn "Start the game" pill is the Start button, placed with `src/ui/introGeometry.ts`.
+  from the footer's "Watch the intro again"; the page under it stays mounted but `inert`. The title and
+  the Start button are page elements over a WebGL scene (feature 007): `src/ui/intro/motion.ts` is every
+  movement as a pure function of time (unit-tested), `src/ui/intro/scene.ts` draws it. Reduced motion or
+  any failure shows `still.webp` instead; make it again when the scene's end pose changes.
 - **Screens** (`src/ui/`): `HomeScreen`, `CreateEventScreen`, `EventScreen` (tabs "Organize" /
   "My match" for organizers), `OrganizeView`, `JoinView` (pick your name), `MyMatchView` (reveal and
   own wishlist), `SignInScreen`, `AccountScreen`, `InviteScreen`, `OldLinkScreen`, `GoneScreen`,

@@ -344,66 +344,17 @@
   }
 }
 
+/* Intro (feature 007): a 9:16 frame for the title and the button, over a scene that fills the window. */
 .intro-frame {
   position: relative;
-  isolation: isolate;
+  flex: none;
   container-type: inline-size;
   aspect-ratio: 9 / 16;
   width: min(100vw, calc(100dvh * 9 / 16));
 }
 
 .intro-scene,
-.intro-sparkles {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.intro-poster {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.intro-sparkles span {
-  position: absolute;
-  translate: -50% -50%;
-  aspect-ratio: 1;
-  background: radial-gradient(circle, var(--color-cream), #ffe3a280 25%, transparent 70%);
-  opacity: 0;
-}
-
-.intro-action {
-  position: absolute;
-  z-index: 1;
-}
-
-/* Invisible button over the pill painted in the artwork, so the first intro's button shows as drawn. */
-.intro-start {
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.intro-button-glow {
-  position: absolute;
-  inset: 4%;
-  border-radius: inherit;
-  box-shadow: 0 0 2.6cqw 0.55cqw #ffd58f;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.intro-start:focus {
-  outline: none;
-}
-.intro-start[data-keyboard="true"]:focus {
-  outline: 3px solid var(--color-evergreen);
-  outline-offset: 2px;
-}
-
+.intro-scene canvas,
 .intro-snow {
   position: absolute;
   inset: 0;
@@ -412,45 +363,113 @@
   pointer-events: none;
 }
 
+/* A square as tall as the frame: the frame is its middle, with snow to the sides for wide windows. */
+.intro-still {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(100dvh, calc(100vw * 16 / 9));
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+}
+
+.intro-title {
+  position: absolute;
+  top: 8.2%;
+  left: 14.4%;
+  width: 71.2%;
+  height: auto;
+}
+
+.intro-tagline {
+  position: absolute;
+  top: 25.2%;
+  left: 0;
+  right: 0;
+  font-family: var(--font-display);
+  font-size: 3.8cqw;
+  font-style: italic;
+  line-height: 1.32;
+  text-align: center;
+  white-space: pre-line;
+  color: #5a4a2c;
+}
+
+.intro-start {
+  position: absolute;
+  top: 83.4%;
+  left: 17.6%;
+  width: 64.8%;
+  aspect-ratio: 4;
+  padding-bottom: 0.6cqw;
+  border-radius: 9999px;
+  font-family: var(--font-display);
+  font-size: 6.2cqw;
+  font-weight: 600;
+  color: var(--color-cream);
+  /* As on the painted buttons: at 0.93 the cream label stays above 4.5:1 on the lightest paint. */
+  text-shadow: 0 1px 2px #5a170a;
+  cursor: pointer;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+}
+.intro-start::before,
+.intro-start::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+}
+.intro-start::before {
+  inset: 0;
+  background: url("./assets/storybook/button-red.png") center / 100% 100% no-repeat;
+  filter: brightness(0.93);
+}
+.intro-start:hover::before {
+  filter: brightness(0.86);
+}
+.intro-start:active::before {
+  filter: brightness(0.8);
+}
+.intro-start::after {
+  inset: 10% 5%;
+  z-index: -2;
+  border-radius: inherit;
+  box-shadow: 0 0 5cqw 1.4cqw #ffd58f;
+  opacity: 0;
+}
+/* It takes focus when the intro opens, so the underline waits for a key press. */
+.intro-start:focus {
+  outline: none;
+  text-decoration-line: none;
+}
+.intro-start[data-keyboard="true"]:focus {
+  text-decoration: underline 3px;
+  text-underline-offset: 6px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .intro-scene {
-    animation: intro-fade 600ms ease-out both;
-  }
-  .intro-action {
-    animation: intro-button-arrive 400ms 400ms ease-out both;
-  }
-  .intro-action:has([data-keyboard="true"]:focus) {
-    animation: none;
-  }
-  .intro-button-glow {
-    animation: intro-glow 6s 800ms ease-in-out infinite;
-  }
-  .intro-sparkles span {
-    animation: intro-twinkle ease-in-out infinite;
+  .intro-scene canvas {
+    animation: intro-fade 500ms ease-out both;
   }
   .intro-snow {
     animation: intro-fade 800ms 600ms ease-out both;
   }
+  .intro-start::after {
+    animation: intro-glow 5s 4s ease-in-out infinite;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .intro-snow,
-  .intro-sparkles,
-  .intro-button-glow { display: none; }
+  .intro-snow {
+    display: none;
+  }
 }
 
 @keyframes intro-fade {
   from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes intro-button-arrive {
-  from { opacity: 0; transform: translateY(10%); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes intro-twinkle {
-  0%, 25%, 75%, 100% { opacity: 0; transform: scale(0.65); }
-  48% { opacity: 0.85; transform: scale(1); }
 }
 @keyframes intro-glow {
-  50% { opacity: 0.32; }
+  50% { opacity: 0.8; }
 }
