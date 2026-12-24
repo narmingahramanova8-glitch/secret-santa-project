@@ -1,5 +1,8 @@
 # Contract: Intro Screen (UI)
 
+> Feature 007 replaced the media, the hotspot and the layout below (`specs/007-animated-intro/spec.md`).
+> When the intro shows, focus, Escape and the footer link still follow this contract.
+
 Component: `src/ui/IntroScreen.tsx`, rendered by `Root` in `src/main.tsx`.
 
 ```ts

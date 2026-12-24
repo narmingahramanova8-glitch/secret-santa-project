@@ -1,11 +1,9 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Dense falling snow on a canvas, modelled on the owner's reference clip: hundreds of small flakes in
- * three depths. Far flakes are tiny, faint and slow; near ones are larger, faster and drawn as short
- * streaks, as a camera would blur them. Flakes are white with a faint cool edge so they read on the
- * light paper as well as on the painting. It draws nothing under reduced motion and stops while the
- * tab is hidden.
+ * Falling snow on a canvas: small round flakes in three depths, the near ones larger and faster. Flakes
+ * are white with a faint cool edge so they read on the light paper as well as on the painting. It draws
+ * nothing under reduced motion and stops while the tab is hidden.
  */
 
 interface Layer {
@@ -15,14 +13,12 @@ interface Layer {
   /** Fall speed in canvas heights per second. */
   speed: [number, number];
   alpha: [number, number];
-  /** How much the flake stretches along its path (0 = round). */
-  streak: number;
 }
 
 const LAYERS: Layer[] = [
-  { density: 110, radius: [0.6, 0.9], speed: [0.05, 0.08], alpha: [0.45, 0.65], streak: 0 },
-  { density: 60, radius: [0.8, 1.15], speed: [0.1, 0.15], alpha: [0.65, 0.85], streak: 0.6 },
-  { density: 18, radius: [1.1, 1.6], speed: [0.18, 0.26], alpha: [0.8, 1], streak: 1.3 },
+  { density: 70, radius: [0.56, 0.84], speed: [0.04, 0.06], alpha: [0.45, 0.55] },
+  { density: 40, radius: [0.8, 1.2], speed: [0.08, 0.12], alpha: [0.7, 0.8] },
+  { density: 12, radius: [1.2, 1.8], speed: [0.136, 0.204], alpha: [0.85, 0.95] },
 ];
 
 interface Flake {
@@ -31,7 +27,6 @@ interface Flake {
   r: number;
   vy: number;
   alpha: number;
-  streak: number;
   sway: number;
   phase: number;
 }
@@ -68,7 +63,6 @@ function makeFlakes(width: number, height: number): Flake[] {
       r: between(layer.radius),
       vy: between(layer.speed) * height,
       alpha: between(layer.alpha),
-      streak: layer.streak,
       sway: 4 + Math.random() * 10,
       phase: Math.random() * Math.PI * 2,
     })),
@@ -120,11 +114,10 @@ export function Snowfall({ className }: { className?: string }) {
         }
         const x = (((f.x + drift) % width) + width) % width;
         // The sprite's core is ~42% of its box, so the box is about 2.4 radii wide.
-        const w = f.r * 4.8;
-        const h = w * (1 + f.streak);
+        const size = f.r * 4.8;
 
         ctx.globalAlpha = f.alpha;
-        ctx.drawImage(sprite, x - w / 2, f.y - h / 2, w, h);
+        ctx.drawImage(sprite, x - size / 2, f.y - size / 2, size, size);
       }
       ctx.globalAlpha = 1;
       frame = requestAnimationFrame(draw);
