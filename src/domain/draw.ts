@@ -15,6 +15,7 @@ export type DrawResult =
 export type Feasibility = { feasible: true } | { feasible: false; blocked: Id[] };
 
 const SAMPLING_ATTEMPTS = 2000;
+const REPAIR_ATTEMPTS = 50;
 
 /** allowed[g] = recipient indexes giver g may draw (not self, not excluded either way). */
 function buildAllowed(input: DrawInput): number[][] {
@@ -85,6 +86,33 @@ export function isFeasible(input: DrawInput): Feasibility {
   return { feasible: false, blocked: result.blocked.map((i) => input.participantIds[i]!) };
 }
 
+/** Pairs who drew each other (A→B and B→A). */
+function countMutual(recipientOf: number[]): number {
+  return recipientOf.filter((r, g) => g < r && recipientOf[r] === g).length;
+}
+
+/** Breaks up mutual pairs by swapping recipients between two givers, as long as each swap leaves fewer. */
+function separatePairs(start: number[], allowed: Set<number>[], rng: Rng): number[] {
+  const out = start.slice();
+  const order = shuffle(out.map((_, i) => i), rng);
+  let mutual = countMutual(out);
+  for (const a of order) {
+    for (const b of order) {
+      if (out[out[a]!] !== a) break; // a is not (or no longer) in a mutual pair
+      if (a === b || !allowed[a]!.has(out[b]!) || !allowed[b]!.has(out[a]!)) continue;
+      [out[a], out[b]] = [out[b]!, out[a]!];
+      const now = countMutual(out);
+      if (now < mutual) mutual = now;
+      else [out[a], out[b]] = [out[b]!, out[a]!];
+    }
+  }
+  return out;
+}
+
+/**
+ * Draws names. "Impossible" is exact. Two people never draw each other unless the rules leave no
+ * other way (006 FR-001): that part is a preference, so it can never turn a possible draw down.
+ */
 export function draw(input: DrawInput, rng: Rng = cryptoRng()): DrawResult {
   const ids = input.participantIds;
   const n = ids.length;
@@ -99,20 +127,28 @@ export function draw(input: DrawInput, rng: Rng = cryptoRng()): DrawResult {
   }
 
   const allowedSets = allowed.map((list) => new Set(list));
-  const toAssignments = (recipientOf: number[]) =>
-    Object.fromEntries(recipientOf.map((r, g) => [ids[g]!, ids[r]!])) as Record<Id, Id>;
+  // The valid assignment with the fewest mutual pairs so far; none at all ends the search.
+  let best = feasible.recipientOf;
+  let fewest = Infinity;
+  const consider = (recipientOf: number[]) => {
+    const mutual = countMutual(recipientOf);
+    if (mutual < fewest) [best, fewest] = [recipientOf, mutual];
+  };
 
-  // Uniform over valid assignments when it succeeds (rejection sampling).
-  for (let attempt = 0; attempt < SAMPLING_ATTEMPTS; attempt++) {
+  // Uniform over the assignments without mutual pairs when it finds one (rejection sampling).
+  for (let attempt = 0; attempt < SAMPLING_ATTEMPTS && fewest > 0; attempt++) {
     const perm = shuffle(ordered, rng);
-    if (perm.every((r, g) => allowedSets[g]!.has(r))) return { ok: true, assignments: toAssignments(perm) };
+    if (perm.every((r, g) => allowedSets[g]!.has(r))) consider(perm);
   }
 
-  // Heavily constrained but feasible: randomised matching always succeeds here.
-  const shuffledAllowed = allowed.map((list) => shuffle(list, rng));
-  const fallback = match(shuffledAllowed, shuffle(ordered, rng));
-  if (!fallback.ok) throw new Error("unreachable: feasibility already proven");
-  return { ok: true, assignments: toAssignments(fallback.recipientOf) };
+  // Heavily constrained: randomised matchings, which always exist here, with their pairs broken up.
+  for (let attempt = 0; attempt < REPAIR_ATTEMPTS && fewest > 0; attempt++) {
+    const shuffledAllowed = allowed.map((list) => shuffle(list, rng));
+    const matched = match(shuffledAllowed, shuffle(ordered, rng));
+    if (!matched.ok) throw new Error("unreachable: feasibility already proven");
+    consider(separatePairs(matched.recipientOf, allowedSets, rng));
+  }
+  return { ok: true, assignments: Object.fromEntries(best.map((r, g) => [ids[g]!, ids[r]!])) };
 }
 
 /** True when `assignments` is a valid draw for these participants and active rules. */

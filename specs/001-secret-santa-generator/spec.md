@@ -26,6 +26,7 @@ reveal animations."
   shows a "viewed" marker.
 - Q: Which assignments are acceptable? → A: Any valid assignment (no self-draws, all exclusions
   respected); mutual pairs (A→B and B→A) are allowed; a single closed loop is not required.
+  (Changed 2026-12-24 by 006 FR-001: mutual pairs are avoided unless the rules force one.)
 - Q: Are exclusion rules two-way or can they be one-way? → A: Two-way only.
 - Q: What is the optional email used for? → A: An "Email" action per participant opens the
   organizer's own mail app with a ready message containing that person's secret link; the app
@@ -298,7 +299,8 @@ again, then start a new event and confirm everything is cleared.
   plain-language error, MUST save nothing, and SHOULD name the participant(s) most constrained.
 - **FR-015**: The system MUST NOT report "impossible" when a valid assignment exists.
 - **FR-015a**: Any assignment meeting FR-011–FR-013 is acceptable: two participants MAY draw
-  each other, and the assignment need not form a single closed loop.
+  each other, and the assignment need not form a single closed loop. (Replaced by 006 FR-001: people
+  draw each other only when the rules leave no other way.)
 - **FR-016**: Draw results MUST be random: repeated draws on the same group produce varied
   assignments, and the outcome is not predictable from participant order.
 - **FR-017**: The draw outcome for a feasible group of up to 50 participants MUST be available

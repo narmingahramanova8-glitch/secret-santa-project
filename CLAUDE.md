@@ -61,6 +61,8 @@ exposes the dev server to phones on the same network.
 - Feature 005 (accounts, on `005-user-accounts`) replaced device tokens, the organizer link and the
   personal links with email sign-in. Its contracts (RPC API, links, device storage, mail) in
   `specs/005-user-accounts/` supersede 004's where they differ.
+- Feature 006 (on `006-mixed-draw-row-menu`): the draw avoids mutual pairs, and each name's actions in
+  "Who's playing?" sit in a `RowMenu`. Its spec replaces 001 FR-015a.
 - `main` is deployed on Vercel, so merging releases. 005 needs `AUTH_SECRET` (at least 32 characters),
   `SMTP_USER` and `SMTP_PASS` set there first, and can't be rolled back without losing access to
   changed events (`plan.md`, "Release order").
@@ -107,8 +109,9 @@ test-first.
   (`pollSchedule.ts`); `account.tsx` holds who is signed in and their events, and moves roles left on the
   device from 004 to the account; `device.tsx` holds what this device remembers.
 - **Draw** (`src/domain/draw.ts`, run on the server): bipartite matching decides feasibility
-  exactly, then a `crypto.getRandomValues` shuffle keeps the first valid assignment, with a
-  randomised matching fallback. `Rng` is injectable (`makeSeededRng`) for deterministic tests.
+  exactly, then a `crypto.getRandomValues` shuffle keeps the first valid assignment without mutual
+  pairs (A→B and B→A), with a fallback of randomised matchings whose pairs are swapped apart. A mutual
+  pair stays only when the rules force it, and never makes a draw fail (006 FR-001). `Rng` is injectable (`makeSeededRng`) for deterministic tests.
 - **Device storage** (`src/storage/`): one versioned key `secret-santa:v1`, schema 4
   `{ events, legacy, signIn }`: `events` are only 004 roles waiting to move to an account, `signIn` is
   the address a code was sent to. Migration 2 → 3 moves the old device-only event into `legacy` for
@@ -136,7 +139,8 @@ test-first.
 - Fields (`input`, `textarea`, `select`): 48px tall, 12px side padding, `appearance: none` (iOS
   Safari otherwise overlaps the date field and centres nothing). Wrap a `select.field` in
   `select-wrap`, which draws its arrow.
-- Focus: buttons show no outline; keyboard focus underlines the label instead (WCAG 2.4.7). Every
+- Focus: buttons show no outline; keyboard focus underlines the label instead (WCAG 2.4.7), and the
+  icon-only `btn-kebab` draws that bar under its dots. Every
   other focusable element keeps the 3px evergreen outline.
 
 ## Invariants to preserve

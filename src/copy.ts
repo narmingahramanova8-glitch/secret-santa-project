@@ -52,6 +52,7 @@ export const copy = {
   saved: "Saved.",
   cancel: "Cancel",
   edit: "Edit",
+  personMenu: (name: string) => `Options for ${name}`,
   rename: "Rename",
   remove: "Remove",
   errNameRequired: "Enter a name.",
