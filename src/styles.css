@@ -245,6 +245,26 @@
     pointer-events: none;
   }
 }
+/* Icon only, so there is no label to underline: keyboard focus draws the bar under the dots. */
+@utility btn-kebab {
+  @apply btn px-0 hover:bg-notice aria-expanded:bg-notice active:bg-cream-dark;
+  &:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset-inline: 12px;
+    bottom: 5px;
+    height: 2px;
+    background: currentColor;
+  }
+}
+/* Drops from the right edge of its button, over the rows below. */
+@utility menu {
+  @apply card absolute top-full right-0 z-10 mt-1 grid min-w-44 p-1.5 outline-none;
+  box-shadow: 0 8px 22px #20190e40;
+}
+@utility menu-item {
+  @apply flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-left font-display text-[0.9375rem]/5 font-semibold whitespace-nowrap text-evergreen hover:bg-notice active:bg-cream-dark data-[tone=danger]:text-berry;
+}
 @utility btn-link {
   @apply inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center px-1.5 font-display font-semibold text-evergreen underline underline-offset-4 hover:text-berry disabled:cursor-default disabled:text-ink-soft disabled:no-underline;
 }

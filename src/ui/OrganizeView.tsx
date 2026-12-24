@@ -15,6 +15,7 @@ import { ErrorNotice, useCopy } from "./components/Feedback";
 import { ExclusionsEditor } from "./components/ExclusionsEditor";
 import { LinkRow } from "./components/LinkRow";
 import { NameEditor } from "./components/NameEditor";
+import { RowMenu } from "./components/RowMenu";
 import { EventDetailsForm } from "./EventDetailsForm";
 
 interface Props {
@@ -31,6 +32,8 @@ interface Pending {
   tone?: "default" | "danger";
   run: () => Promise<void>;
 }
+
+type Person = OrganizerView["participants"][number];
 
 const listNames = (names: string[]) =>
   names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
@@ -101,6 +104,29 @@ export function OrganizeView({ eventId, onDetails, onLost, onGone }: Props) {
   const someoneWaits = view.participants.some((p) => p.waiting);
 
   const draw = () => send(() => api.call("draw", auth));
+
+  const askReset = (p: Person) =>
+    setPending({
+      title: p.waiting ? copy.newInviteTitle(p.name) : copy.resetClaimTitle(p.name),
+      body: p.waiting ? copy.newInviteBody : drawn ? copy.resetClaimBodyAfter : copy.resetClaimBodyBefore,
+      yes: p.waiting ? copy.newInvite : copy.resetClaimYes,
+      tone: p.waiting ? "default" : "danger",
+      run: async () => {
+        // After the draw the name waits for this invite and is never free (FR-032).
+        const inviteToken = drawn ? newSecret() : undefined;
+        const ok = await send(() => api.call("resetClaim", { ...auth, participantId: p.id, inviteToken }));
+        if (ok && inviteToken) setNewLink({ name: p.name, link: inviteLink(base, eventId, inviteToken) });
+      },
+    });
+
+  const askRemove = (p: Person) =>
+    setPending({
+      title: copy.removeTitle(p.name),
+      body: drawn ? `${copy.removeBody} ${copy.changeAfterDrawBody}` : copy.removeBody,
+      yes: copy.removeYes,
+      tone: "danger",
+      run: async () => void (await send(() => api.call("removeParticipant", { ...auth, participantId: p.id, confirm: true }))),
+    });
 
   const detailsValue = details ?? view.details;
   const detailsDirty =
@@ -183,8 +209,8 @@ export function OrganizeView({ eventId, onDetails, onLost, onGone }: Props) {
                   }}
                 />
               ) : (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <div className="min-w-0 flex-1 basis-32">
+                <div className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold break-words">{p.name}</p>
                     <p className="text-xs text-ink-soft">
                       {[
@@ -196,50 +222,15 @@ export function OrganizeView({ eventId, onDetails, onLost, onGone }: Props) {
                         .join(" · ")}
                     </p>
                   </div>
-                  <button type="button" className="btn-stitched shrink-0" disabled={busy} aria-label={`${copy.rename} ${p.name}`} onClick={() => setRenaming(p.id)}>
-                    {copy.rename}
-                  </button>
-                  {(p.joined || p.waiting) && (
-                    <button
-                      type="button"
-                      className="btn-stitched shrink-0"
-                      disabled={busy}
-                      aria-label={`${p.waiting ? copy.newInvite : copy.resetClaim} ${p.name}`}
-                      onClick={() =>
-                        setPending({
-                          title: p.waiting ? copy.newInviteTitle(p.name) : copy.resetClaimTitle(p.name),
-                          body: p.waiting ? copy.newInviteBody : drawn ? copy.resetClaimBodyAfter : copy.resetClaimBodyBefore,
-                          yes: p.waiting ? copy.newInvite : copy.resetClaimYes,
-                          tone: p.waiting ? "default" : "danger",
-                          run: async () => {
-                            // After the draw the name waits for this invite and is never free (FR-032).
-                            const inviteToken = drawn ? newSecret() : undefined;
-                            const ok = await send(() => api.call("resetClaim", { ...auth, participantId: p.id, inviteToken }));
-                            if (ok && inviteToken) setNewLink({ name: p.name, link: inviteLink(base, eventId, inviteToken) });
-                          },
-                        })
-                      }
-                    >
-                      {p.waiting ? copy.newInvite : copy.resetClaim}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn-stitched shrink-0 text-berry"
+                  <RowMenu
+                    label={copy.personMenu(p.name)}
                     disabled={busy}
-                    aria-label={`${copy.remove} ${p.name}`}
-                    onClick={() =>
-                      setPending({
-                        title: copy.removeTitle(p.name),
-                        body: drawn ? `${copy.removeBody} ${copy.changeAfterDrawBody}` : copy.removeBody,
-                        yes: copy.removeYes,
-                        tone: "danger",
-                        run: async () => void (await send(() => api.call("removeParticipant", { ...auth, participantId: p.id, confirm: true }))),
-                      })
-                    }
-                  >
-                    {copy.remove}
-                  </button>
+                    items={[
+                      { label: copy.rename, onSelect: () => setRenaming(p.id) },
+                      ...(p.joined || p.waiting ? [{ label: p.waiting ? copy.newInvite : copy.resetClaim, onSelect: () => askReset(p) }] : []),
+                      { label: copy.remove, tone: "danger", onSelect: () => askRemove(p) },
+                    ]}
+                  />
                 </div>
               )}
             </li>

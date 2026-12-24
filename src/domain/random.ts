@@ -5,14 +5,19 @@ const UINT32 = 0x1_0000_0000;
 
 /** Secure RNG backed by crypto.getRandomValues, using rejection to avoid modulo bias. */
 export function cryptoRng(): Rng {
-  const buf = new Uint32Array(1);
+  // Filled in blocks: a call per number would take most of a large draw's time.
+  const buf = new Uint32Array(256);
+  let next = buf.length;
   return (max) => {
     if (!Number.isInteger(max) || max <= 0) throw new RangeError("max must be a positive integer");
     const limit = UINT32 - (UINT32 % max);
     let x: number;
     do {
-      globalThis.crypto.getRandomValues(buf);
-      x = buf[0]!;
+      if (next === buf.length) {
+        globalThis.crypto.getRandomValues(buf);
+        next = 0;
+      }
+      x = buf[next++]!;
     } while (x >= limit);
     return x % max;
   };

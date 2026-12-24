@@ -140,8 +140,86 @@ describe("draw: property test", () => {
   });
 });
 
+/** Pairs who drew each other. */
+const mutualPairs = (assignments: Record<string, string>) =>
+  Object.keys(assignments).filter((g) => assignments[assignments[g]!] === g).length / 2;
+
+/** The fewest mutual pairs any valid assignment can have, by exhaustive search (Infinity: none is valid). */
+function bruteForceFewestMutual(input: DrawInput): number {
+  const people = input.participantIds;
+  const banned = new Set(input.exclusions.flatMap(({ a, b }) => [`${a}|${b}`, `${b}|${a}`]));
+  const used = new Set<string>();
+  const assignment: Record<string, string> = {};
+  let fewest = Infinity;
+  const go = (i: number): void => {
+    if (i === people.length) {
+      fewest = Math.min(fewest, mutualPairs(assignment));
+      return;
+    }
+    const g = people[i]!;
+    for (const r of people) {
+      if (r === g || used.has(r) || banned.has(`${g}|${r}`)) continue;
+      used.add(r);
+      assignment[g] = r;
+      go(i + 1);
+      used.delete(r);
+    }
+  };
+  go(0);
+  return fewest;
+}
+
+describe("draw: people don't draw each other when it can be avoided (006 FR-001)", () => {
+  it("never pairs people up in a group of 4", () => {
+    for (let i = 0; i < 500; i++) {
+      const res = draw({ participantIds: ids(4), exclusions: [] });
+      if (!res.ok) throw new Error("unexpected");
+      expect(mutualPairs(res.assignments)).toBe(0);
+    }
+  });
+
+  it("has the fewest mutual pairs possible on random groups and rule sets (brute force, n ≤ 7)", () => {
+    const rng = makeSeededRng(606);
+    let forced = 0;
+    for (let trial = 0; trial < 600; trial++) {
+      const n = 3 + rng(5); // 3..7
+      const people = ids(n);
+      const input = { participantIds: people, exclusions: randomRules(people, rng((n * (n - 1)) / 2 + 1), rng) };
+      const fewest = bruteForceFewestMutual(input);
+      const res = draw(input, rng);
+      expect(res.ok).toBe(fewest !== Infinity);
+      if (!res.ok) continue;
+      expect(mutualPairs(res.assignments)).toBe(fewest);
+      if (fewest > 0) forced++;
+    }
+    expect(forced).toBeGreaterThan(20); // rules that force a mutual pair really occur
+  });
+
+  it("holds for two families who only draw across, where plain shuffling rarely finds a draw", () => {
+    const rng = makeSeededRng(66);
+    for (const size of [2, 3, 6, 12, 25]) {
+      const people = ids(size * 2);
+      const exclusions = people.flatMap((a, i) =>
+        people.slice(i + 1).flatMap((b, j) => (i < size === i + 1 + j < size ? [{ a, b }] : [])),
+      );
+      for (let i = 0; i < 20; i++) {
+        const res = draw({ participantIds: people, exclusions }, rng);
+        if (!res.ok) throw new Error("unexpected");
+        expect(isValidAssignment(people, res.assignments, exclusions)).toBe(true);
+        expect(mutualPairs(res.assignments)).toBe(0);
+      }
+    }
+  });
+
+  it("still draws when the rules leave someone only one partner", () => {
+    // p0 may only give to and get from p3, so they must draw each other.
+    const res = draw({ participantIds: ids(4), exclusions: [{ a: "p0", b: "p1" }, { a: "p0", b: "p2" }] });
+    expect(res).toEqual({ ok: true, assignments: { p0: "p3", p3: "p0", p1: "p2", p2: "p1" } });
+  });
+});
+
 describe("draw: fairness", () => {
-  it("picks all 9 derangements of 4 people uniformly (chi-square, seeded)", () => {
+  it("picks all 6 draws of 4 people without mutual pairs uniformly (chi-square, seeded)", () => {
     const people = ids(4);
     const rng = makeSeededRng(12345);
     const counts = new Map<string, number>();
@@ -152,10 +230,10 @@ describe("draw: fairness", () => {
       const key = people.map((p) => res.assignments[p]).join(",");
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    expect(counts.size).toBe(9);
-    const expected = N / 9;
+    expect(counts.size).toBe(6);
+    const expected = N / 6;
     const chi = [...counts.values()].reduce((s, c) => s + (c - expected) ** 2 / expected, 0);
-    expect(chi).toBeLessThan(26.12); // χ² critical value, 8 df, p = 0.001
+    expect(chi).toBeLessThan(20.52); // χ² critical value, 5 df, p = 0.001
   });
 });
 
@@ -169,6 +247,19 @@ describe("draw: performance", () => {
     const ms = performance.now() - start;
     expect(res.ok).toBe(true);
     if (res.ok) expect(isValidAssignment(people, res.assignments, rules)).toBe(true);
+    expect(ms).toBeLessThan(100);
+  });
+});
+
+describe("draw: performance when a mutual pair can't be avoided", () => {
+  it("50 people, one of them with a single possible partner, finishes in under 100 ms", () => {
+    const people = ids(50);
+    const exclusions = people.slice(2).map((b) => ({ a: "p0", b }));
+    const start = performance.now();
+    const res = draw({ participantIds: people, exclusions }, cryptoRng());
+    const ms = performance.now() - start;
+    if (!res.ok) throw new Error("unexpected");
+    expect(mutualPairs(res.assignments)).toBe(1);
     expect(ms).toBeLessThan(100);
   });
 });

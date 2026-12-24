@@ -70,9 +70,10 @@ React 19, TypeScript, Vite and Tailwind CSS v4. The project was planned with
 
 **The draw** runs on the server. It first checks with bipartite matching whether any valid assignment
 exists, so "impossible" is never reported wrongly. It then shuffles with `crypto.getRandomValues` and
-keeps the first valid result, which makes every valid assignment equally likely. For very constrained
-groups it falls back to a randomised matching. The tests check it against brute-force search for every
-group size up to 7.
+keeps the first valid result where no two people draw each other, which makes all of those equally likely.
+For very constrained groups it falls back to randomised matchings and breaks up the mutual pairs; two
+people draw each other only when the rules leave no other way. The tests check it against brute-force
+search for group sizes up to 7.
 
 **Accessibility**: every text and background pair is at least 4.5:1 contrast, everything works from the
 keyboard, and with reduced motion turned on the card flip becomes a fade.
