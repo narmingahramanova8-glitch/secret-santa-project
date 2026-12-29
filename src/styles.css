@@ -198,9 +198,8 @@
     @apply btn-painted bg-transparent text-cream hover:bg-transparent disabled:text-ink-soft;
     --button-paint: url("./assets/storybook/button-red.png");
     /* Close to the intro's own painted pill (median #cc3417): at 0.93 cream text is 5.45:1 on the
-       median paint and 4.96:1 on its lightest 10%, so AA holds; the shadow adds a margin on speckles. */
+       median paint and 4.96:1 on its lightest 10%, so AA holds without a text shadow. */
     --paint-light: 0.93;
-    text-shadow: 0 1px 2px #5a170a;
     &[data-tone="danger"] {
       --paint-light: 0.86;
     }
@@ -209,9 +208,6 @@
     }
     &:active:not(:disabled) {
       --paint-light: 0.8;
-    }
-    &:disabled {
-      text-shadow: none;
     }
     &:disabled::before {
       filter: grayscale(0.7);
@@ -410,7 +406,6 @@
   font-weight: 600;
   color: var(--color-cream);
   /* As on the painted buttons: at 0.93 the cream label stays above 4.5:1 on the lightest paint. */
-  text-shadow: 0 1px 2px #5a170a;
   cursor: pointer;
   isolation: isolate;
   -webkit-tap-highlight-color: transparent;
